@@ -5,7 +5,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,6 +26,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -41,7 +49,7 @@ import kotlinx.coroutines.withContext
 private val Ink = Color(0xFF080D12)
 private val Panel = Color(0xFF111A22)
 private val Panel2 = Color(0xFF17232D)
-private val Mint = Color(0xFF9AF5C8)
+private val Mint = Color(0xFF63F5D2)
 private val Muted = Color(0xFF91A1AE)
 private val White = Color(0xFFEAF3F6)
 private val Amber = Color(0xFFFFC56E)
@@ -94,7 +102,8 @@ private fun VigilantApp() {
                 }
             }
         ) { padding ->
-            when (selected) {
+            AnimatedContent(targetState = selected, label = "main-tabs") { tab ->
+            when (tab) {
                 0 -> OverviewScreen(
                     padding = padding, scanning = scanning, scanComplete = scanComplete,
                     findings = findings, scannedAt = scannedAt,
@@ -120,6 +129,7 @@ private fun VigilantApp() {
                 2 -> LogScreen(padding, history)
                 else -> SettingsScreen(padding)
             }
+            }
         }
     }
 }
@@ -131,7 +141,11 @@ private fun OverviewScreen(
 ) {
     val risky = findings.count { it.riskLevel == "Высокий" }
     val attention = findings.count { it.riskLevel == "Внимание" }
-    val progress by animateFloatAsState(if (scanning) 0.72f else if (scanComplete) 1f else 0.08f, label = "scan")
+    val progress by animateFloatAsState(if (scanning) 0.72f else if (scanComplete) 1f else 0.08f, animationSpec = tween(650), label = "scan")
+    val pulse by rememberInfiniteTransition(label = "shield-pulse").animateFloat(
+        initialValue = 1f, targetValue = 1.055f,
+        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "pulse"
+    )
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(padding),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 28.dp),
@@ -139,8 +153,8 @@ private fun OverviewScreen(
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Mint), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Shield, null, tint = Ink, modifier = Modifier.size(25.dp))
+                Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Panel2).graphicsLayer { scaleX = if (scanning) pulse else 1f; scaleY = if (scanning) pulse else 1f }, contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_vigilant_launcher), null, modifier = Modifier.size(43.dp))
                 }
                 Spacer(Modifier.width(11.dp))
                 Column {
@@ -160,7 +174,7 @@ private fun OverviewScreen(
         item {
             Text("ТВОЁ УСТРОЙСТВО", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(9.dp))
-            Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth().animateContentSize(tween(350))) {
                 Column(Modifier.padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -171,8 +185,8 @@ private fun OverviewScreen(
                             Spacer(Modifier.height(5.dp))
                             Text(if (scanComplete) "Последняя проверка: $scannedAt" else "Запусти первое сканирование", color = Muted, fontSize = 11.sp)
                         }
-                        Box(Modifier.size(66.dp).clip(CircleShape).background(Panel2), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.VerifiedUser, null, tint = if (risky > 0) Red else Mint, modifier = Modifier.size(34.dp))
+                        Box(Modifier.size(70.dp).clip(CircleShape).background(Panel2).graphicsLayer { scaleX = if (scanning) pulse else 1f; scaleY = if (scanning) pulse else 1f }, contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.VerifiedUser, null, tint = if (risky > 0) Red else Mint, modifier = Modifier.size(36.dp))
                         }
                     }
                     Spacer(Modifier.height(18.dp))
@@ -213,7 +227,7 @@ private fun OverviewScreen(
                 }
             }
         }
-        item { Text("VIGILANT CORE  •  VERSION 0.3.1", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
+        item { Text("VIGILANT CORE  •  VERSION 0.4.0", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
     }
 }
 
@@ -303,7 +317,7 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
                 items(findings, key = { it.packageName }) { app ->
-                    Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().clickable { selectedApp = app }) {
+                    Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().animateContentSize(tween(260)).clickable { selectedApp = app }) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(39.dp).clip(RoundedCornerShape(12.dp)).background(Panel2), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Rounded.Android, null, tint = Mint)
@@ -433,7 +447,7 @@ private fun SettingsScreen(padding: PaddingValues) {
         Text("Настройки", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Text("Параметры безопасности", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(20.dp))
-        SettingRow("Версия приложения", "0.3.1", Icons.Rounded.Info)
+        SettingRow("Версия приложения", "0.4.0", Icons.Rounded.Info)
         SettingRow("Режим анализа", "Локальная эвристическая проверка", Icons.Rounded.Tune)
         SettingRow("Сетевые запросы", "Не используются сканером", Icons.Rounded.WifiOff)
         SettingRow("Конфиденциальность", "Результаты остаются на устройстве", Icons.Rounded.Lock)
