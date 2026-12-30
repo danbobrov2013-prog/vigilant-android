@@ -2,11 +2,11 @@
 
 A native Android security app built with Kotlin and Jetpack Compose.
 
-## Current stage — 0.3.0
+## Current stage — 0.3.1
 
 - Dark security dashboard with scan status and result counters.
 - Local inventory of launcher-visible applications.
-- Heuristic review of selected high-impact permissions.
+- Heuristic review of selected high-impact permissions for user-installed apps.\n- Android system and updated system apps are classified separately and are not warned solely for requesting platform permissions.\n- Permission indicators are explicitly presented as review signals, not malware verdicts.
 - SHA-256 calculation for accessible installed APK files.
 - Apps, activity log, and settings screens.
 - Persistent local scan history (last 50 scans).
@@ -28,7 +28,7 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Important security limitations
 
-VIGILANT 0.3.0 is an early local inspection tool, not a certified antivirus and not a real-time malware protection service. Permission-based heuristics can produce false positives and cannot prove that an app is malicious or safe. Android package visibility also limits which applications an app can inspect. This build intentionally inspects launcher-visible apps and does not request broad package visibility.
+VIGILANT 0.3.1 is an early local inspection tool, not a certified antivirus and not a real-time malware protection service. Permission-based heuristics can produce false positives and cannot prove that an app is malicious or safe. Android package visibility also limits which applications an app can inspect. This build intentionally inspects launcher-visible apps and does not request broad package visibility.
 
 The scanner currently performs local analysis only. It does not upload app names, APK files, hashes, or scan results to a server.
 
