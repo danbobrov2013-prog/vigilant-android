@@ -28,7 +28,7 @@ object ApkInspector {
             } ?: "selected.apk"
 
         val tempFile = File.createTempFile("vigilant_apk_", ".apk", context.cacheDir)
-        try {
+        return try {
             val digest = MessageDigest.getInstance("SHA-256")
             var totalBytes = 0L
             resolver.openInputStream(uri)?.use { input ->
