@@ -231,12 +231,12 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
     Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(22.dp))
         Text("Приложения", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("Результаты локального анализа", color = Muted, fontSize = 12.sp)
+        Text("Результаты локального анализа • нажми на приложение для отчёта", color = Muted, fontSize = 11.sp)
         Spacer(Modifier.height(18.dp))
         if (!complete) {
             EmptyState("Список пока пуст", "Запусти сканирование на главном экране, чтобы проверить доступные приложения.")
         } else if (findings.isEmpty()) {
-            EmptyState("Приложения не найдены", "Android не предоставил приложений для анализа. Проверь разрешения и настройки устройства.")
+            EmptyState("Приложения не найдены", "Android не предоставил приложений для анализа. Проверь настройки устройства.")
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
                 items(findings, key = { it.packageName }) { app ->
@@ -258,8 +258,6 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
             }
         }
     }
-}
-
     selectedApp?.let { app ->
         AlertDialog(
             onDismissRequest = { selectedApp = null },
@@ -274,7 +272,7 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
                     Text("Причины: ${app.reason}", fontSize = 12.sp)
                     Text("SHA-256", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     Text(if (app.sha256.isBlank()) "Хеш недоступен" else app.sha256, fontSize = 9.sp)
-                    Text("Это эвристическая оценка разрешений, а не подтверждение наличия или отсутствия вредоносного кода.", fontSize = 10.sp)
+                    Text("Эвристическая оценка разрешений не доказывает наличие или отсутствие вредоносного кода.", fontSize = 10.sp)
                 }
             },
             confirmButton = { TextButton(onClick = { selectedApp = null }) { Text("ЗАКРЫТЬ", color = Mint) } }
