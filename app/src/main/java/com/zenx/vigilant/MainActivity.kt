@@ -467,6 +467,7 @@ private fun HistoryPill(label: String, tint: Color) {
 
 @Composable
 private fun SettingsScreen(padding: PaddingValues, autoScan: Boolean, onAutoScanChange: (Boolean) -> Unit) {
+    val appContext = LocalContext.current
     Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
         Spacer(Modifier.height(22.dp))
         Text("Настройки", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
