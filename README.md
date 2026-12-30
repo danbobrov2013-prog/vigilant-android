@@ -1,1 +1,49 @@
-# vigilant-android
+# VIGILANT — Android Security
+
+A native Android security app built with Kotlin and Jetpack Compose.
+
+## Current stage — 0.1.0
+
+- Dark security dashboard with scan status and result counters.
+- Local inventory of launcher-visible applications.
+- Heuristic review of selected high-impact permissions.
+- SHA-256 calculation for accessible installed APK files.
+- Apps, activity log, and settings screens.
+- GitHub Actions workflow for debug APK compilation.
+
+## Build
+
+Requirements: JDK 17, Android SDK 36, Gradle 8.13.
+
+```bash
+gradle assembleDebug
+```
+
+APK output: `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Important security limitations
+
+VIGILANT 0.1.0 is an early local inspection tool, not a certified antivirus and not a real-time malware protection service. Permission-based heuristics can produce false positives and cannot prove that an app is malicious or safe. Android package visibility also limits which applications an app can inspect. This build intentionally inspects launcher-visible apps and does not request broad package visibility.
+
+The scanner currently performs local analysis only. It does not upload app names, APK files, hashes, or scan results to a server.
+
+## Roadmap
+
+1. Persistent scan history and detailed app reports.
+2. User-selected APK file inspection.
+3. Signed threat intelligence feed and hash reputation checks.
+4. Safe link reputation checks.
+5. Background scheduled checks with clear user controls.
+6. Automated tests and release signing.
+
+## Tech stack
+
+- Kotlin
+- Jetpack Compose / Material 3
+- AndroidX
+- Kotlin Coroutines
+- GitHub Actions
+
+## License
+
+MIT
