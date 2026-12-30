@@ -252,7 +252,7 @@ private fun OverviewScreen(
                 }
             }
         }
-        item { Text("VIGILANT CORE  •  VERSION 0.4.0", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
+        item { Text("VIGILANT CORE  •  VERSION 0.5.0", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
     }
 }
 
