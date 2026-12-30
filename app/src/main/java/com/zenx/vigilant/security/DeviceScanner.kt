@@ -2,15 +2,16 @@ package com.zenx.vigilant.security
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import android.content.pm.ApplicationInfo
 import java.io.File
 import java.security.MessageDigest
 
 /**
- * Local, heuristic scanner. Findings are indicators for manual review, not malware verdicts.
- * Launcher visibility is used deliberately; this build does not request QUERY_ALL_PACKAGES.
+ * Local heuristic scanner. Permission indicators are not malware verdicts.
+ * System packages are identified separately and are never flagged solely for
+ * requesting permissions commonly required by Android or preinstalled apps.
  */
 class DeviceScanner(private val context: Context) {
     @Suppress("DEPRECATION")
@@ -36,6 +37,10 @@ class DeviceScanner(private val context: Context) {
                 return@mapNotNull null
             }
 
+            val appInfo = info.applicationInfo ?: return@mapNotNull null
+            val isSystemApp = appInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0 ||
+                appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0
+
             val requested = info.requestedPermissions?.toSet().orEmpty()
             val indicators = mutableListOf<String>()
             if ("android.permission.REQUEST_INSTALL_PACKAGES" in requested) indicators += "может запрашивать установку APK"
@@ -44,26 +49,30 @@ class DeviceScanner(private val context: Context) {
             if ("android.permission.READ_CALL_LOG" in requested) indicators += "запрашивает доступ к журналу вызовов"
             if ("android.permission.RECORD_AUDIO" in requested) indicators += "запрашивает запись звука"
 
-            val highSignal = requested.contains("android.permission.REQUEST_INSTALL_PACKAGES") &&
-                (requested.contains("android.permission.SYSTEM_ALERT_WINDOW") || requested.contains("android.permission.READ_SMS"))
-            val level = when {
-                highSignal -> "Внимание"
-                indicators.isNotEmpty() -> "Внимание"
-                else -> "Норма"
+            val level: String
+            val reason: String
+            if (isSystemApp) {
+                level = "Системное"
+                reason = "Предустановленное или обновлённое системное приложение. Разрешения не используются как самостоятельное основание для предупреждения."
+            } else {
+                level = if (indicators.isNotEmpty()) "Внимание" else "Норма"
+                reason = if (indicators.isEmpty()) {
+                    "По базовым эвристикам отмеченные разрешения не обнаружены"
+                } else {
+                    indicators.distinct().joinToString("; ") + ". Это индикаторы для проверки, а не доказательство вредоносности."
+                }
             }
-            val reason = when {
-                indicators.isEmpty() -> "По базовым эвристикам подозрительных разрешений не отмечено"
-                else -> indicators.distinct().joinToString("; ")
-            }
-            val label = runCatching { resolve.loadLabel(pm).toString() }.getOrDefault(packageName)
-            val apkPath = info.applicationInfo?.sourceDir
-            val hash = apkPath?.let(::sha256File).orEmpty()
 
+            val label = runCatching { resolve.loadLabel(pm).toString() }.getOrDefault(packageName)
+            val hash = appInfo.sourceDir?.let(::sha256File).orEmpty()
             AppFinding(label, packageName, level, reason, hash)
         }.distinctBy { it.packageName }.sortedWith(
-            compareByDescending<AppFinding> { it.riskLevel == "Высокий" }
-                .thenByDescending { it.riskLevel == "Внимание" }
-                .thenBy { it.label.lowercase() }
+            compareBy<AppFinding> { when (it.riskLevel) {
+                "Высокий" -> 0
+                "Внимание" -> 1
+                "Норма" -> 2
+                else -> 3
+            } }.thenBy { it.label.lowercase() }
         )
     }
 
