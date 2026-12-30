@@ -2,7 +2,12 @@
 
 A native Android security app built with Kotlin and Jetpack Compose.
 
-## Current stage — 0.3.1
+## Current stage — 0.4.0
+
+- New custom VIGILANT shield launcher icon.
+- Animated transitions between primary screens.
+- Animated scan progress, shield pulse feedback, and expandable card motion.
+- Refined dark interface with a brighter mint security accent.
 
 - Dark security dashboard with scan status and result counters.
 - Local inventory of launcher-visible applications.
@@ -14,7 +19,7 @@ A native Android security app built with Kotlin and Jetpack Compose.
 - APK manifest metadata, requested permissions, and streaming SHA-256 calculation.
 - Temporary APK copies are deleted after inspection; no broad storage permission is requested.
 - Tap an app to open a detailed report with permission indicators and SHA-256.
-- GitHub Actions workflow for debug APK compilation.
+- GitHub Actions workflow for debug APK compilation and downloadable APK artifacts.
 
 ## Build
 
@@ -28,7 +33,7 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Important security limitations
 
-VIGILANT 0.3.1 is an early local inspection tool, not a certified antivirus and not a real-time malware protection service. Permission-based heuristics can produce false positives and cannot prove that an app is malicious or safe. Android package visibility also limits which applications an app can inspect. This build intentionally inspects launcher-visible apps and does not request broad package visibility.
+VIGILANT 0.4.0 is an early local inspection tool, not a certified antivirus and not a real-time malware protection service. Permission-based heuristics can produce false positives and cannot prove that an app is malicious or safe. Android package visibility also limits which applications an app can inspect. This build intentionally inspects launcher-visible apps and does not request broad package visibility.
 
 The scanner currently performs local analysis only. It does not upload app names, APK files, hashes, or scan results to a server.
 
