@@ -2,7 +2,7 @@
 
 A native Android security app built with Kotlin and Jetpack Compose.
 
-## Current stage — 0.2.0
+## Current stage — 0.3.0
 
 - Dark security dashboard with scan status and result counters.
 - Local inventory of launcher-visible applications.
@@ -10,6 +10,9 @@ A native Android security app built with Kotlin and Jetpack Compose.
 - SHA-256 calculation for accessible installed APK files.
 - Apps, activity log, and settings screens.
 - Persistent local scan history (last 50 scans).
+- User-selected APK inspection through Android's document picker.
+- APK manifest metadata, requested permissions, and streaming SHA-256 calculation.
+- Temporary APK copies are deleted after inspection; no broad storage permission is requested.
 - Tap an app to open a detailed report with permission indicators and SHA-256.
 - GitHub Actions workflow for debug APK compilation.
 
@@ -25,18 +28,16 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Important security limitations
 
-VIGILANT 0.1.0 is an early local inspection tool, not a certified antivirus and not a real-time malware protection service. Permission-based heuristics can produce false positives and cannot prove that an app is malicious or safe. Android package visibility also limits which applications an app can inspect. This build intentionally inspects launcher-visible apps and does not request broad package visibility.
+VIGILANT 0.3.0 is an early local inspection tool, not a certified antivirus and not a real-time malware protection service. Permission-based heuristics can produce false positives and cannot prove that an app is malicious or safe. Android package visibility also limits which applications an app can inspect. This build intentionally inspects launcher-visible apps and does not request broad package visibility.
 
 The scanner currently performs local analysis only. It does not upload app names, APK files, hashes, or scan results to a server.
 
 ## Roadmap
 
-1. Persistent scan history and detailed app reports.
-2. User-selected APK file inspection.
-3. Signed threat intelligence feed and hash reputation checks.
-4. Safe link reputation checks.
-5. Background scheduled checks with clear user controls.
-6. Automated tests and release signing.
+1. Signed threat intelligence feed and hash reputation checks.
+2. Safe link reputation checks.
+3. Background scheduled checks with clear user controls.
+4. Automated tests and release signing.
 
 ## Tech stack
 
