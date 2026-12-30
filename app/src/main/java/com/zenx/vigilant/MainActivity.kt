@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,6 +53,7 @@ private fun VigilantApp() {
     var findings by remember { mutableStateOf<List<AppFinding>>(emptyList()) }
     var scannedAt by remember { mutableStateOf("Ещё не проверялось") }
     val scope = rememberCoroutineScope()
+    val appContext = LocalContext.current
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -90,7 +92,7 @@ private fun VigilantApp() {
                             scanning = true
                             scope.launch {
                                 val result = withContext(Dispatchers.IO) {
-                                    DeviceScanner(this@VigilantAppContext.context).scan()
+                                    DeviceScanner(appContext).scan()
                                 }
                                 findings = result
                                 scanComplete = true
@@ -106,10 +108,6 @@ private fun VigilantApp() {
             }
         }
     }
-}
-
-private object VigilantAppContext {
-    lateinit var context: android.content.Context
 }
 
 @Composable
@@ -173,7 +171,7 @@ private fun OverviewScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink)
                     ) {
                         if (scanning) CircularProgressIndicator(Modifier.size(19.dp), color = Ink, strokeWidth = 2.dp)
-                        else Icon(Icons.Rounded.Radar, null)
+                        else Icon(Icons.Rounded.Search, null)
                         Spacer(Modifier.width(9.dp))
                         Text(if (scanning) "АНАЛИЗ УСТАНОВЛЕННЫХ ПРИЛОЖЕНИЙ" else "ЗАПУСТИТЬ СКАНИРОВАНИЕ", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
                     }
@@ -307,7 +305,7 @@ private fun SettingRow(title: String, subtitle: String, icon: androidx.compose.u
 private fun EmptyState(title: String, description: String) {
     Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Rounded.ShieldMoon, null, tint = Mint, modifier = Modifier.size(34.dp))
+            Icon(Icons.Rounded.Security, null, tint = Mint, modifier = Modifier.size(34.dp))
             Spacer(Modifier.height(12.dp))
             Text(title, color = White, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(5.dp))
