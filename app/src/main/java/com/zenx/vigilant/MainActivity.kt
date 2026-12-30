@@ -3,6 +3,8 @@ package com.zenx.vigilant
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,6 +25,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zenx.vigilant.security.ApkInspector
+import com.zenx.vigilant.security.ApkReport
 import com.zenx.vigilant.security.AppFinding
 import com.zenx.vigilant.security.DeviceScanner
 import com.zenx.vigilant.security.ScanHistoryStore
@@ -228,11 +232,70 @@ private fun MetricCard(title: String, value: String, icon: androidx.compose.ui.g
 @Composable
 private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, complete: Boolean) {
     var selectedApp by remember { mutableStateOf<AppFinding?>(null) }
+    var apkReport by remember { mutableStateOf<ApkReport?>(null) }
+    var apkError by remember { mutableStateOf<String?>(null) }
+    var inspecting by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val apkPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            inspecting = true
+            apkError = null
+            apkReport = null
+            scope.launch {
+                try {
+                    apkReport = withContext(Dispatchers.IO) { ApkInspector.inspect(context, uri) }
+                } catch (error: Exception) {
+                    apkError = error.message ?: "Не удалось проверить выбранный APK"
+                } finally {
+                    inspecting = false
+                }
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(22.dp))
         Text("Приложения", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("Результаты локального анализа • нажми на приложение для отчёта", color = Muted, fontSize = 11.sp)
+        Text("Локальный анализ приложений и выбранных APK", color = Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(14.dp))
+        Surface(color = Panel, shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(15.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.FileOpen, null, tint = Mint, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Проверить APK-файл", color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Выбери файл вручную — без доступа ко всему хранилищу", color = Muted, fontSize = 10.sp)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = { apkPicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream")) },
+                    enabled = !inspecting,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink)
+                ) {
+                    if (inspecting) {
+                        CircularProgressIndicator(Modifier.size(17.dp), color = Ink, strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Rounded.DocumentScanner, null)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (inspecting) "АНАЛИЗ APK..." else "ВЫБРАТЬ APK", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                }
+                apkError?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, color = Red, fontSize = 11.sp)
+                }
+            }
+        }
         Spacer(Modifier.height(18.dp))
+        Text("УСТАНОВЛЕННЫЕ ПРИЛОЖЕНИЯ", color = Muted, fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
         if (!complete) {
             EmptyState("Список пока пуст", "Запусти сканирование на главном экране, чтобы проверить доступные приложения.")
         } else if (findings.isEmpty()) {
@@ -258,6 +321,7 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
             }
         }
     }
+
     selectedApp?.let { app ->
         AlertDialog(
             onDismissRequest = { selectedApp = null },
@@ -276,6 +340,45 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
                 }
             },
             confirmButton = { TextButton(onClick = { selectedApp = null }) { Text("ЗАКРЫТЬ", color = Mint) } }
+        )
+    }
+
+    apkReport?.let { report ->
+        AlertDialog(
+            onDismissRequest = { apkReport = null },
+            containerColor = Panel,
+            titleContentColor = White,
+            textContentColor = Muted,
+            title = { Text("Отчёт APK", fontWeight = FontWeight.Bold) },
+            text = {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.heightIn(max = 440.dp)) {
+                    item {
+                        Text(report.fileName, color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Пакет: ${report.packageName}", fontSize = 10.sp)
+                        Text("Версия: ${report.versionName} (${report.versionCode})", fontSize = 10.sp)
+                        Spacer(Modifier.height(5.dp))
+                        Text("SHA-256", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text(report.sha256, fontSize = 9.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text("ЭВРИСТИЧЕСКИЕ ИНДИКАТОРЫ", color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                        if (report.indicators.isEmpty()) {
+                            Text("Выбранные индикаторы не обнаружены. Это не подтверждает безопасность файла.", fontSize = 10.sp)
+                        } else {
+                            report.indicators.forEach { Text("• $it", color = Amber, fontSize = 10.sp) }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text("ЗАПРАШИВАЕМЫЕ РАЗРЕШЕНИЯ (${report.permissions.size})", color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    }
+                    items(report.permissions) { permission ->
+                        Text(permission, fontSize = 9.sp, color = Muted)
+                    }
+                    item {
+                        Spacer(Modifier.height(5.dp))
+                        Text("Локальный разбор манифеста и разрешений не является антивирусной сигнатурной проверкой и не доказывает, что APK безопасен или вредоносен.", fontSize = 10.sp, color = Amber)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { apkReport = null }) { Text("ЗАКРЫТЬ", color = Mint) } }
         )
     }
 }
