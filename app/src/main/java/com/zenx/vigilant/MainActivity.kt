@@ -1,6 +1,8 @@
 package com.zenx.vigilant
 
 import android.os.Bundle
+import android.content.Intent
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -71,9 +73,28 @@ private fun VigilantApp() {
     var findings by remember { mutableStateOf<List<AppFinding>>(emptyList()) }
     var scannedAt by remember { mutableStateOf("Ещё не проверялось") }
     val appContext = LocalContext.current
+    val settingsStore = remember(appContext) { appContext.getSharedPreferences("vigilant_settings", 0) }
+    var autoScan by remember { mutableStateOf(settingsStore.getBoolean("auto_scan", true)) }
     val historyStore = remember(appContext) { ScanHistoryStore(appContext) }
     var history by remember { mutableStateOf(historyStore.load()) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(autoScan) {
+        if (autoScan && !scanComplete && !scanning) {
+            scanning = true
+            try {
+                val result = withContext(Dispatchers.IO) { DeviceScanner(appContext).scan() }
+                findings = result
+                scanComplete = true
+                scannedAt = "Только что"
+                val now = System.currentTimeMillis()
+                historyStore.save(ScanRecord(now, result.size, result.count { it.riskLevel == "Внимание" }, result.count { it.riskLevel == "Высокий" }))
+                history = historyStore.load()
+            } finally {
+                scanning = false
+            }
+        }
+    }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -128,7 +149,10 @@ private fun VigilantApp() {
                 )
                 1 -> AppsScreen(padding, findings, scanComplete)
                 2 -> LogScreen(padding, history)
-                else -> SettingsScreen(padding)
+                else -> SettingsScreen(padding, autoScan, onAutoScanChange = { enabled ->
+                    autoScan = enabled
+                    settingsStore.edit().putBoolean("auto_scan", enabled).apply()
+                })
             }
             }
         }
@@ -180,7 +204,7 @@ private fun OverviewScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                when { scanning -> "Проверяем систему"; !scanComplete -> "Защита готова"; risky > 0 -> "Нужна проверка"; attention > 0 -> "Есть замечания"; else -> "Устройство не проверено" },
+                                when { scanning -> "Проверяем систему"; !scanComplete -> "Нужна первая проверка"; risky > 0 -> "Нужна проверка"; attention > 0 -> "Есть замечания"; else -> "Устройство не проверено" },
                                 color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold
                             )
                             Spacer(Modifier.height(5.dp))
@@ -442,18 +466,51 @@ private fun HistoryPill(label: String, tint: Color) {
 }
 
 @Composable
-private fun SettingsScreen(padding: PaddingValues) {
+private fun SettingsScreen(padding: PaddingValues, autoScan: Boolean, onAutoScanChange: (Boolean) -> Unit) {
     Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
         Spacer(Modifier.height(22.dp))
         Text("Настройки", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Text("Параметры безопасности", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(20.dp))
-        SettingRow("Версия приложения", "0.4.0", Icons.Rounded.Info)
+        SettingRow("Версия приложения", "0.5.0", Icons.Rounded.Info)
         SettingRow("Режим анализа", "Локальная эвристическая проверка", Icons.Rounded.Tune)
         SettingRow("Сетевые запросы", "Не используются сканером", Icons.Rounded.WifiOff)
         SettingRow("Конфиденциальность", "Результаты остаются на устройстве", Icons.Rounded.Lock)
+        Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp)) {
+            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Autorenew, null, tint = Mint)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Автопроверка при запуске", color = White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("Проверять доступные приложения при открытии VIGILANT", color = Muted, fontSize = 10.sp)
+                }
+                Switch(checked = autoScan, onCheckedChange = onAutoScanChange, colors = SwitchDefaults.colors(checkedThumbColor = Ink, checkedTrackColor = Mint))
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp)) {
+            Column(Modifier.padding(15.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Security, null, tint = Mint)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Системная безопасность Android", color = White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text("Открыть встроенные настройки защиты", color = Muted, fontSize = 10.sp)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = { runCatching { appContext.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(11.dp)
+                ) {
+                    Icon(Icons.Rounded.OpenInNew, null, tint = Mint)
+                    Spacer(Modifier.width(8.dp))
+                    Text("ОТКРЫТЬ НАСТРОЙКИ ANDROID", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
         Spacer(Modifier.height(12.dp))
-        Text("Это ранняя версия. Защита в реальном времени, облачная репутация файлов и проверка веб-ссылок будут добавляться отдельными этапами.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+        Text("VIGILANT — отдельный центр проверки, а не системная служба защиты. Android не предоставляет сторонним приложениям роль антивируса с полным контролем устройства. Встроенную защиту Google Play Protect рекомендуется оставить включённой.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
     }
 }
 
