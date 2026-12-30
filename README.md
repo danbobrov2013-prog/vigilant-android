@@ -2,13 +2,15 @@
 
 A native Android security app built with Kotlin and Jetpack Compose.
 
-## Current stage — 0.1.0
+## Current stage — 0.2.0
 
 - Dark security dashboard with scan status and result counters.
 - Local inventory of launcher-visible applications.
 - Heuristic review of selected high-impact permissions.
 - SHA-256 calculation for accessible installed APK files.
 - Apps, activity log, and settings screens.
+- Persistent local scan history (last 50 scans).
+- Tap an app to open a detailed report with permission indicators and SHA-256.
 - GitHub Actions workflow for debug APK compilation.
 
 ## Build
