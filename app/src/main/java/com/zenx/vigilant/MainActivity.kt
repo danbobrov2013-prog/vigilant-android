@@ -25,6 +25,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zenx.vigilant.security.AppFinding
 import com.zenx.vigilant.security.DeviceScanner
+import com.zenx.vigilant.security.ScanHistoryStore
+import com.zenx.vigilant.security.ScanRecord
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -52,6 +57,8 @@ private fun VigilantApp() {
     var scanComplete by remember { mutableStateOf(false) }
     var findings by remember { mutableStateOf<List<AppFinding>>(emptyList()) }
     var scannedAt by remember { mutableStateOf("Ещё не проверялось") }
+    val historyStore = remember(appContext) { ScanHistoryStore(appContext) }
+    var history by remember { mutableStateOf(historyStore.load()) }
     val scope = rememberCoroutineScope()
     val appContext = LocalContext.current
 
@@ -97,13 +104,16 @@ private fun VigilantApp() {
                                 findings = result
                                 scanComplete = true
                                 scannedAt = "Только что"
+                                val now = System.currentTimeMillis()
+                                historyStore.save(ScanRecord(now, result.size, result.count { it.riskLevel == "Внимание" }, result.count { it.riskLevel == "Высокий" }))
+                                history = historyStore.load()
                                 scanning = false
                             }
                         }
                     }
                 )
                 1 -> AppsScreen(padding, findings, scanComplete)
-                2 -> LogScreen(padding, scanComplete, scannedAt, findings.size)
+                2 -> LogScreen(padding, history)
                 else -> SettingsScreen(padding)
             }
         }
@@ -217,6 +227,7 @@ private fun MetricCard(title: String, value: String, icon: androidx.compose.ui.g
 
 @Composable
 private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, complete: Boolean) {
+    var selectedApp by remember { mutableStateOf<AppFinding?>(null) }
     Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(22.dp))
         Text("Приложения", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
@@ -229,7 +240,7 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
                 items(findings, key = { it.packageName }) { app ->
-                    Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+                    Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().clickable { selectedApp = app }) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(39.dp).clip(RoundedCornerShape(12.dp)).background(Panel2), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Rounded.Android, null, tint = Mint)
@@ -249,25 +260,68 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
     }
 }
 
+    selectedApp?.let { app ->
+        AlertDialog(
+            onDismissRequest = { selectedApp = null },
+            containerColor = Panel,
+            titleContentColor = White,
+            textContentColor = Muted,
+            title = { Text(app.label, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Пакет: ${app.packageName}", fontSize = 11.sp)
+                    Text("Оценка: ${app.riskLevel}", color = if (app.riskLevel == "Внимание") Amber else Mint, fontWeight = FontWeight.Bold)
+                    Text("Причины: ${app.reason}", fontSize = 12.sp)
+                    Text("SHA-256", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text(if (app.sha256.isBlank()) "Хеш недоступен" else app.sha256, fontSize = 9.sp)
+                    Text("Это эвристическая оценка разрешений, а не подтверждение наличия или отсутствия вредоносного кода.", fontSize = 10.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { selectedApp = null }) { Text("ЗАКРЫТЬ", color = Mint) } }
+        )
+    }
+}
+
 @Composable
-private fun LogScreen(padding: PaddingValues, complete: Boolean, scannedAt: String, count: Int) {
-    Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
+private fun LogScreen(padding: PaddingValues, history: List<ScanRecord>) {
+    Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(22.dp))
         Text("Журнал", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("История действий VIGILANT", color = Muted, fontSize = 12.sp)
+        Text("Сохранённые результаты сканирования", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(20.dp))
-        if (complete) {
-            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.CheckCircle, null, tint = Mint)
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("Сканирование завершено", color = White, fontWeight = FontWeight.Bold)
-                        Text("$scannedAt • проверено приложений: $count", color = Muted, fontSize = 11.sp)
+        if (history.isEmpty()) {
+            EmptyState("История пуста", "После первого сканирования запись сохранится на устройстве.")
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                items(history) { record ->
+                    Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(15.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.History, null, tint = Mint)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Проверка приложений", color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(SimpleDateFormat("dd.MM.yyyy • HH:mm", Locale.getDefault()).format(Date(record.timestamp)), color = Muted, fontSize = 10.sp)
+                                }
+                                Text("${record.checkedApps} apps", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                HistoryPill("Внимание: ${record.attentionCount}", Amber)
+                                HistoryPill("Высокий риск: ${record.highRiskCount}", Red)
+                            }
+                        }
                     }
                 }
             }
-        } else EmptyState("История пуста", "После первого сканирования здесь появится запись.")
+        }
+    }
+}
+
+@Composable
+private fun HistoryPill(label: String, tint: Color) {
+    Surface(color = Panel2, shape = RoundedCornerShape(9.dp)) {
+        Text(label, color = tint, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
     }
 }
 
