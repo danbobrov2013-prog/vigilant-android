@@ -1,0 +1,317 @@
+package com.zenx.vigilant
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.zenx.vigilant.security.AppFinding
+import com.zenx.vigilant.security.DeviceScanner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private val Ink = Color(0xFF080D12)
+private val Panel = Color(0xFF111A22)
+private val Panel2 = Color(0xFF17232D)
+private val Mint = Color(0xFF9AF5C8)
+private val Muted = Color(0xFF91A1AE)
+private val White = Color(0xFFEAF3F6)
+private val Amber = Color(0xFFFFC56E)
+private val Red = Color(0xFFFF7777)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { VigilantApp() }
+    }
+}
+
+@Composable
+private fun VigilantApp() {
+    var selected by remember { mutableIntStateOf(0) }
+    var scanning by remember { mutableStateOf(false) }
+    var scanComplete by remember { mutableStateOf(false) }
+    var findings by remember { mutableStateOf<List<AppFinding>>(emptyList()) }
+    var scannedAt by remember { mutableStateOf("Ещё не проверялось") }
+    val scope = rememberCoroutineScope()
+
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            background = Ink, surface = Panel, primary = Mint,
+            onPrimary = Ink, onBackground = White, onSurface = White
+        )
+    ) {
+        Scaffold(
+            containerColor = Ink,
+            bottomBar = {
+                NavigationBar(containerColor = Panel, contentColor = Muted) {
+                    val items = listOf("Обзор", "Приложения", "Журнал", "Настройки")
+                    val icons = listOf(Icons.Rounded.Shield, Icons.Rounded.Apps, Icons.Rounded.History, Icons.Rounded.Settings)
+                    items.forEachIndexed { index, label ->
+                        NavigationBarItem(
+                            selected = selected == index,
+                            onClick = { selected = index },
+                            icon = { Icon(icons[index], contentDescription = label) },
+                            label = { Text(label, fontSize = 10.sp) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Mint, selectedTextColor = Mint,
+                                indicatorColor = Panel2, unselectedIconColor = Muted,
+                                unselectedTextColor = Muted
+                            )
+                        )
+                    }
+                }
+            }
+        ) { padding ->
+            when (selected) {
+                0 -> OverviewScreen(
+                    padding = padding, scanning = scanning, scanComplete = scanComplete,
+                    findings = findings, scannedAt = scannedAt,
+                    onScan = {
+                        if (!scanning) {
+                            scanning = true
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    DeviceScanner(this@VigilantAppContext.context).scan()
+                                }
+                                findings = result
+                                scanComplete = true
+                                scannedAt = "Только что"
+                                scanning = false
+                            }
+                        }
+                    }
+                )
+                1 -> AppsScreen(padding, findings, scanComplete)
+                2 -> LogScreen(padding, scanComplete, scannedAt, findings.size)
+                else -> SettingsScreen(padding)
+            }
+        }
+    }
+}
+
+private object VigilantAppContext {
+    lateinit var context: android.content.Context
+}
+
+@Composable
+private fun OverviewScreen(
+    padding: PaddingValues, scanning: Boolean, scanComplete: Boolean,
+    findings: List<AppFinding>, scannedAt: String, onScan: () -> Unit
+) {
+    val risky = findings.count { it.riskLevel == "Высокий" }
+    val attention = findings.count { it.riskLevel == "Внимание" }
+    val progress by animateFloatAsState(if (scanning) 0.72f else if (scanComplete) 1f else 0.08f, label = "scan")
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(padding),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Mint), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Shield, null, tint = Ink, modifier = Modifier.size(25.dp))
+                }
+                Spacer(Modifier.width(11.dp))
+                Column {
+                    Text("VIGILANT", color = White, fontWeight = FontWeight.Black, fontSize = 21.sp, letterSpacing = 2.sp)
+                    Text("ANDROID SECURITY", color = Muted, fontSize = 9.sp, letterSpacing = 2.2.sp)
+                }
+                Spacer(Modifier.weight(1f))
+                Surface(color = Panel2, shape = CircleShape) {
+                    Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(if (risky > 0) Red else Mint))
+                        Spacer(Modifier.width(7.dp))
+                        Text(if (scanning) "СКАНИРОВАНИЕ" else "НА СВЯЗИ", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        item {
+            Text("ТВОЁ УСТРОЙСТВО", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(9.dp))
+            Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                when { scanning -> "Проверяем систему"; !scanComplete -> "Защита готова"; risky > 0 -> "Нужна проверка"; attention > 0 -> "Есть замечания"; else -> "Устройство не проверено" },
+                                color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(5.dp))
+                            Text(if (scanComplete) "Последняя проверка: $scannedAt" else "Запусти первое сканирование", color = Muted, fontSize = 11.sp)
+                        }
+                        Box(Modifier.size(66.dp).clip(CircleShape).background(Panel2), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.VerifiedUser, null, tint = if (risky > 0) Red else Mint, modifier = Modifier.size(34.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape), color = Mint, trackColor = Panel2)
+                    Spacer(Modifier.height(16.dp))
+                    Button(
+                        onClick = onScan, enabled = !scanning,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(15.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink)
+                    ) {
+                        if (scanning) CircularProgressIndicator(Modifier.size(19.dp), color = Ink, strokeWidth = 2.dp)
+                        else Icon(Icons.Rounded.Radar, null)
+                        Spacer(Modifier.width(9.dp))
+                        Text(if (scanning) "АНАЛИЗ УСТАНОВЛЕННЫХ ПРИЛОЖЕНИЙ" else "ЗАПУСТИТЬ СКАНИРОВАНИЕ", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        item {
+            Text("РЕЗУЛЬТАТЫ АНАЛИЗА", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                MetricCard("ПРОВЕРЕНО", if (scanComplete) findings.size.toString() else "—", Icons.Rounded.Apps, Modifier.weight(1f), Mint)
+                MetricCard("ВЫСОКИЙ РИСК", if (scanComplete) risky.toString() else "—", Icons.Rounded.WarningAmber, Modifier.weight(1f), Red)
+                MetricCard("ВНИМАНИЕ", if (scanComplete) attention.toString() else "—", Icons.Rounded.Visibility, Modifier.weight(1f), Amber)
+            }
+        }
+        item {
+            Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Rounded.Info, null, tint = Mint, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(11.dp))
+                    Column {
+                        Text("Прозрачная проверка", color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Spacer(Modifier.height(4.dp))
+                        Text("VIGILANT анализирует доступные сведения о приложениях и их разрешениях. Эвристические предупреждения не являются доказательством заражения.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                    }
+                }
+            }
+        }
+        item { Text("VIGILANT CORE  •  VERSION 0.1.0", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
+    }
+}
+
+@Composable
+private fun MetricCard(title: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, tint: Color) {
+    Surface(modifier, color = Panel, shape = RoundedCornerShape(17.dp)) {
+        Column(Modifier.padding(12.dp)) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(19.dp))
+            Spacer(Modifier.height(13.dp))
+            Text(value, color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .5.sp)
+        }
+    }
+}
+
+@Composable
+private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, complete: Boolean) {
+    Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
+        Spacer(Modifier.height(22.dp))
+        Text("Приложения", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Text("Результаты локального анализа", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(18.dp))
+        if (!complete) {
+            EmptyState("Список пока пуст", "Запусти сканирование на главном экране, чтобы проверить доступные приложения.")
+        } else if (findings.isEmpty()) {
+            EmptyState("Приложения не найдены", "Android не предоставил приложений для анализа. Проверь разрешения и настройки устройства.")
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                items(findings, key = { it.packageName }) { app ->
+                    Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(39.dp).clip(RoundedCornerShape(12.dp)).background(Panel2), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Android, null, tint = Mint)
+                            }
+                            Spacer(Modifier.width(11.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(app.label, color = White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(app.packageName, color = Muted, fontSize = 9.sp)
+                                Text(app.reason, color = Muted, fontSize = 10.sp, maxLines = 2)
+                            }
+                            Text(app.riskLevel.uppercase(), color = when (app.riskLevel) { "Высокий" -> Red; "Внимание" -> Amber; else -> Mint }, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LogScreen(padding: PaddingValues, complete: Boolean, scannedAt: String, count: Int) {
+    Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
+        Spacer(Modifier.height(22.dp))
+        Text("Журнал", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Text("История действий VIGILANT", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(20.dp))
+        if (complete) {
+            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.CheckCircle, null, tint = Mint)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Сканирование завершено", color = White, fontWeight = FontWeight.Bold)
+                        Text("$scannedAt • проверено приложений: $count", color = Muted, fontSize = 11.sp)
+                    }
+                }
+            }
+        } else EmptyState("История пуста", "После первого сканирования здесь появится запись.")
+    }
+}
+
+@Composable
+private fun SettingsScreen(padding: PaddingValues) {
+    Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
+        Spacer(Modifier.height(22.dp))
+        Text("Настройки", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Text("Параметры безопасности", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(20.dp))
+        SettingRow("Версия приложения", "0.1.0", Icons.Rounded.Info)
+        SettingRow("Режим анализа", "Локальная эвристическая проверка", Icons.Rounded.Tune)
+        SettingRow("Сетевые запросы", "Не используются сканером", Icons.Rounded.WifiOff)
+        SettingRow("Конфиденциальность", "Результаты остаются на устройстве", Icons.Rounded.Lock)
+        Spacer(Modifier.height(12.dp))
+        Text("Это ранняя версия. Защита в реальном времени, облачная репутация файлов и проверка веб-ссылок будут добавляться отдельными этапами.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+    }
+}
+
+@Composable
+private fun SettingRow(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp)) {
+        Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = Mint)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(title, color = White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(subtitle, color = Muted, fontSize = 10.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyState(title: String, description: String) {
+    Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Rounded.ShieldMoon, null, tint = Mint, modifier = Modifier.size(34.dp))
+            Spacer(Modifier.height(12.dp))
+            Text(title, color = White, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(5.dp))
+            Text(description, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        }
+    }
+}
