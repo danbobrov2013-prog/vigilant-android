@@ -57,10 +57,10 @@ private fun VigilantApp() {
     var scanComplete by remember { mutableStateOf(false) }
     var findings by remember { mutableStateOf<List<AppFinding>>(emptyList()) }
     var scannedAt by remember { mutableStateOf("Ещё не проверялось") }
+    val appContext = LocalContext.current
     val historyStore = remember(appContext) { ScanHistoryStore(appContext) }
     var history by remember { mutableStateOf(historyStore.load()) }
     val scope = rememberCoroutineScope()
-    val appContext = LocalContext.current
 
     MaterialTheme(
         colorScheme = darkColorScheme(
