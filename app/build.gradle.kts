@@ -12,8 +12,8 @@ android {
         applicationId = "com.zenx.vigilant"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.9.0"
+        versionCode = 11
+        versionName = "0.10.0"
     }
 
     buildFeatures { compose = true }
@@ -40,6 +40,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("androidx.work:work-runtime:2.12.0")
+    implementation("com.android.tools.build:apksig:8.13.2")
 
     testImplementation("junit:junit:4.13.2")
 
