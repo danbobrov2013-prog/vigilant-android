@@ -14,8 +14,8 @@ android {
         applicationId = "com.zenx.vigilant"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.10.0"
+        versionCode = 12
+        versionName = "0.11.0"
         buildConfigField("String", "VIGILANT_FEED_PUBLIC_KEY_BASE64", "\"$vigilantFeedPublicKey\"")
     }
 
