@@ -270,12 +270,12 @@ private fun OverviewScreen(
                     Column {
                         Text("Прозрачная проверка", color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Spacer(Modifier.height(4.dp))
-                        Text("VIGILANT анализирует доступные сведения о приложениях и их разрешениях. Эвристические предупреждения не являются доказательством заражения.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                        Text("VIGILANT проверяет установленные пакеты, доступные сведения об их разрешениях и APK. Эвристические предупреждения не являются доказательством заражения.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
                     }
                 }
             }
         }
-        item { Text("VIGILANT CORE  •  VERSION 0.10.0", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
+        item { Text("VIGILANT CORE  •  VERSION 0.11.0", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
     }
 }
 
@@ -321,7 +321,7 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
     Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(22.dp))
         Text("Приложения", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("Локальный анализ приложений и выбранных APK", color = Muted, fontSize = 11.sp)
+        Text("Полный список установленных пакетов и выбранные APK", color = Muted, fontSize = 11.sp)
         Spacer(Modifier.height(14.dp))
         Surface(color = Panel, shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(15.dp)) {
@@ -913,8 +913,8 @@ private fun SettingsScreen(
         Text("Настройки", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Text("Параметры безопасности", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(20.dp))
-        SettingRow("Версия приложения", "0.10.0", Icons.Rounded.Info)
-        SettingRow("Режим анализа", "Локальная эвристическая проверка", Icons.Rounded.Tune)
+        SettingRow("Версия приложения", "0.11.0", Icons.Rounded.Info)
+        SettingRow("Режим анализа", "Все установленные пакеты и разрешения", Icons.Rounded.Tune)
         SettingRow("Проверка ссылок", "Локально, без отправки адресов", Icons.Rounded.WifiOff)
         SettingRow("Репутация APK", "SHA-256 lookup через MalwareBazaar", Icons.Rounded.Fingerprint)
         SettingRow("Подписанный фид", "ECDSA-подпись и проверка срока действия", Icons.Rounded.VerifiedUser)
@@ -925,7 +925,7 @@ private fun SettingsScreen(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Автопроверка при запуске", color = White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    Text("Проверять доступные приложения при открытии VIGILANT", color = Muted, fontSize = 10.sp)
+                    Text("Проверять установленные приложения при открытии VIGILANT", color = Muted, fontSize = 10.sp)
                 }
                 Switch(checked = autoScan, onCheckedChange = onAutoScanChange, colors = SwitchDefaults.colors(checkedThumbColor = Ink, checkedTrackColor = Mint))
             }
