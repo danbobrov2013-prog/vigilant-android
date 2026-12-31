@@ -7,6 +7,8 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 object BackgroundScanScheduler {
@@ -46,7 +48,7 @@ class BackgroundScanWorker(
 
     override suspend fun doWork(): Result {
         return try {
-            val findings = DeviceScanner(applicationContext).scan()
+            val findings = withContext(Dispatchers.IO) { DeviceScanner(applicationContext).scan() }
             val record = ScanRecord(
                 timestamp = System.currentTimeMillis(),
                 checkedApps = findings.size,
