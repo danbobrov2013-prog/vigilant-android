@@ -207,7 +207,7 @@ private fun OverviewScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                when { scanning -> "Проверяем систему"; !scanComplete -> "Нужна первая проверка"; risky > 0 -> "Нужна проверка"; attention > 0 -> "Есть замечания"; else -> "Устройство не проверено" },
+                                when { scanning -> "Проверяем систему"; !scanComplete -> "Нужна первая проверка"; risky > 0 -> "Нужна проверка"; attention > 0 -> "Есть замечания"; else -> "Критичных сигналов не найдено" },
                                 color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold
                             )
                             Spacer(Modifier.height(5.dp))
@@ -255,7 +255,7 @@ private fun OverviewScreen(
                 }
             }
         }
-        item { Text("VIGILANT CORE  •  VERSION 0.7.0", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
+        item { Text("VIGILANT CORE  •  VERSION 0.8.0", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
     }
 }
 
@@ -356,7 +356,7 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
                                 Text(app.packageName, color = Muted, fontSize = 9.sp)
                                 Text(app.reason, color = Muted, fontSize = 10.sp, maxLines = 2)
                             }
-                            Text(app.riskLevel.uppercase(), color = when (app.riskLevel) { "Высокий" -> Red; "Внимание" -> Amber; else -> Mint }, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            Text(if (app.riskLevel == "Системное") "СИСТЕМНОЕ" else "${app.riskLevel.uppercase()} • ${app.riskScore}/100", color = when (app.riskLevel) { "Высокий" -> Red; "Внимание" -> Amber; else -> Mint }, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -374,7 +374,8 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Пакет: ${app.packageName}", fontSize = 11.sp)
-                    Text("Оценка: ${app.riskLevel}", color = if (app.riskLevel == "Внимание") Amber else Mint, fontWeight = FontWeight.Bold)
+                    Text("Оценка: ${app.riskLevel}", color = when (app.riskLevel) { "Высокий" -> Red; "Внимание" -> Amber; else -> Mint }, fontWeight = FontWeight.Bold)
+                    Text("Эвристический балл: ${app.riskScore}/100", color = White, fontSize = 11.sp)
                     Text("Причины: ${app.reason}", fontSize = 12.sp)
                     Text("SHA-256", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     Text(if (app.sha256.isBlank()) "Хеш недоступен" else app.sha256, fontSize = 9.sp)
@@ -603,7 +604,7 @@ private fun SettingsScreen(padding: PaddingValues, autoScan: Boolean, onAutoScan
         Text("Настройки", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Text("Параметры безопасности", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(20.dp))
-        SettingRow("Версия приложения", "0.7.0", Icons.Rounded.Info)
+        SettingRow("Версия приложения", "0.8.0", Icons.Rounded.Info)
         SettingRow("Режим анализа", "Локальная эвристическая проверка", Icons.Rounded.Tune)
         SettingRow("Проверка ссылок", "Локально, без отправки адресов", Icons.Rounded.WifiOff)
         SettingRow("Конфиденциальность", "Результаты остаются на устройстве", Icons.Rounded.Lock)
