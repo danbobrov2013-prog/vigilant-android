@@ -17,7 +17,7 @@ class DeviceScanner(private val context: Context) {
     @Suppress("DEPRECATION")
     fun scan(): List<AppFinding> {
         val pm = context.packageManager
-        val flags = PackageManager.GET_PERMISSIONS
+        val flags = PackageManager.GET_PERMISSIONS or PackageManager.GET_SERVICES
         val packages = if (Build.VERSION.SDK_INT >= 33) {
             pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(flags.toLong()))
         } else {
@@ -33,7 +33,10 @@ class DeviceScanner(private val context: Context) {
                 appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0
 
             val requested = info.requestedPermissions?.toSet().orEmpty()
-            val assessment = PermissionRiskAnalyzer.assess(requested)
+            val servicePermissions = info.services.orEmpty()
+                .mapNotNull { it.permission?.takeIf(String::isNotBlank) }
+                .toSet()
+            val assessment = PermissionRiskAnalyzer.assess(requested, servicePermissions)
 
             val level: String
             val reason: String
@@ -41,15 +44,15 @@ class DeviceScanner(private val context: Context) {
             if (isSystemApp) {
                 level = "Системное"
                 score = 0
-                reason = "Предустановленное или обновлённое системное приложение. Разрешения не используются как самостоятельное основание для предупреждения."
+                reason = "Системное приложение"
             } else {
                 level = assessment.level
                 score = assessment.score
                 reason = if (assessment.indicators.isEmpty()) {
-                    "По выбранным локальным правилам значимые индикаторы не обнаружены"
+                    "По локальным правилам явных сигналов нет"
                 } else {
-                    assessment.indicators.joinToString("; ") +
-                        ". Эвристический балл: ${assessment.score}/100. Это сигнал для проверки, а не доказательство вредоносности."
+                    assessment.indicators.take(3).joinToString(" · ") +
+                        if (assessment.indicators.size > 3) " · +${assessment.indicators.size - 3}" else ""
                 }
             }
 
