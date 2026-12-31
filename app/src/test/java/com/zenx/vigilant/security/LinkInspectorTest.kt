@@ -39,6 +39,23 @@ class LinkInspectorTest {
     }
 
     @Test
+    fun acceptsHostWithPortWithoutMistakingPortForScheme() {
+        val report = LinkInspector.inspect("example.com:8080/path")
+        assertEquals("example.com", report.host)
+        assertTrue(report.indicators.any { it.contains("порт") })
+    }
+
+    @Test
+    fun rejectsJavascriptSchemeInsteadOfTreatingItAsAHost() {
+        try {
+            LinkInspector.inspect("javascript:alert(1)")
+            throw AssertionError("Expected JavaScript URL to be rejected")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("HTTP"))
+        }
+    }
+
+    @Test
     fun rejectsUnsupportedSchemes() {
         try {
             LinkInspector.inspect("file:///data/local/tmp/test")
