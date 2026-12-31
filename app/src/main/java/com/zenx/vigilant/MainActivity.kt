@@ -600,7 +600,7 @@ private fun HashReputationScreen(padding: PaddingValues) {
                         if (feedChecking) {
                             CircularProgressIndicator(Modifier.size(16.dp), color = Mint, strokeWidth = 2.dp)
                         } else {
-                            Icon(Icons.Rounded.Verified, null)
+                            Icon(Icons.Rounded.VerifiedUser, null)
                         }
                         Spacer(Modifier.width(8.dp))
                         Text(if (feedChecking) "ПРОВЕРКА ПОДПИСАННОГО ФИДА..." else "ПРОВЕРИТЬ ПОДПИСАННЫЙ ФИД", fontWeight = FontWeight.Bold, fontSize = 10.sp)
@@ -887,6 +887,7 @@ private fun SettingsScreen(
         SettingRow("Режим анализа", "Локальная эвристическая проверка", Icons.Rounded.Tune)
         SettingRow("Проверка ссылок", "Локально, без отправки адресов", Icons.Rounded.WifiOff)
         SettingRow("Репутация APK", "SHA-256 lookup через MalwareBazaar", Icons.Rounded.Fingerprint)
+        SettingRow("Подписанный фид", "ECDSA-подпись и проверка срока действия", Icons.Rounded.VerifiedUser)
         SettingRow("Конфиденциальность", "Результаты остаются на устройстве", Icons.Rounded.Lock)
         Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp)) {
             Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
