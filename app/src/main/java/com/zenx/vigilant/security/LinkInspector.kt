@@ -27,7 +27,13 @@ object LinkInspector {
         require(supplied.isNotEmpty()) { "Введи ссылку для проверки" }
         require(supplied.length <= 2048) { "Ссылка слишком длинная (максимум 2048 символов)" }
 
-        val candidate = if ("://" in supplied) supplied else "https://$supplied"
+        val explicitScheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:").containsMatchIn(supplied)
+        val hostWithPort = Regex("^[A-Za-z0-9.-]+:\\d{1,5}([/?#]|$)").containsMatchIn(supplied)
+        val candidate = when {
+            "://" in supplied -> supplied
+            explicitScheme && !hostWithPort -> supplied
+            else -> "https://$supplied"
+        }
         val uri = try {
             URI(candidate)
         } catch (_: Exception) {
