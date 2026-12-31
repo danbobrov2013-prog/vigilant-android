@@ -2,6 +2,8 @@ package com.zenx.vigilant
 
 import android.os.Bundle
 import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -270,12 +272,12 @@ private fun OverviewScreen(
                     Column {
                         Text("Прозрачная проверка", color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Spacer(Modifier.height(4.dp))
-                        Text("VIGILANT проверяет установленные пакеты, доступные сведения об их разрешениях и APK. Эвристические предупреждения не являются доказательством заражения.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                        Text("Анализирует разрешения и опасные сочетания. Предупреждение — повод проверить приложение, а не доказательство заражения.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
                     }
                 }
             }
         }
-        item { Text("VIGILANT CORE  •  VERSION 0.11.0", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
+        item { Text("VIGILANT CORE  •  VERSION ${BuildConfig.VERSION_NAME}", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
     }
 }
 
@@ -299,6 +301,10 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
     var inspecting by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var showOnlyRisky by remember { mutableStateOf(true) }
+    val visibleFindings = remember(findings, showOnlyRisky) {
+        if (showOnlyRisky) findings.filter { it.riskLevel == "Внимание" || it.riskLevel == "Высокий" } else findings
+    }
     val apkPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -321,7 +327,7 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
     Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(22.dp))
         Text("Приложения", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("Полный список установленных пакетов и выбранные APK", color = Muted, fontSize = 11.sp)
+        Text("Сканирование и проверка APK", color = Muted, fontSize = 11.sp)
         Spacer(Modifier.height(14.dp))
         Surface(color = Panel, shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(15.dp)) {
@@ -356,15 +362,30 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
             }
         }
         Spacer(Modifier.height(18.dp))
-        Text("УСТАНОВЛЕННЫЕ ПРИЛОЖЕНИЯ", color = Muted, fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
+        Text("ПРИЛОЖЕНИЯ", color = Muted, fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = showOnlyRisky,
+                onClick = { showOnlyRisky = true },
+                label = { Text("РИСКИ", fontSize = 10.sp) }
+            )
+            FilterChip(
+                selected = !showOnlyRisky,
+                onClick = { showOnlyRisky = false },
+                label = { Text("ВСЕ", fontSize = 10.sp) }
+            )
+        }
         Spacer(Modifier.height(10.dp))
         if (!complete) {
-            EmptyState("Список пока пуст", "Запусти сканирование на главном экране, чтобы проверить доступные приложения.")
-        } else if (findings.isEmpty()) {
-            EmptyState("Приложения не найдены", "Android не предоставил приложений для анализа. Проверь настройки устройства.")
+            EmptyState("Сканирование не выполнено", "Запусти проверку на главном экране.")
+        } else if (visibleFindings.isEmpty()) {
+            EmptyState(
+                if (showOnlyRisky) "Предупреждений нет" else "Приложения не найдены",
+                if (showOnlyRisky) "По локальным правилам подозрительных сочетаний не найдено." else "Android не предоставил список приложений."
+            )
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-                items(findings, key = { it.packageName }) { app ->
+                items(visibleFindings, key = { it.packageName }) { app ->
                     Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().animateContentSize(tween(260)).clickable { selectedApp = app }) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(39.dp).clip(RoundedCornerShape(12.dp)).background(Panel2), contentAlignment = Alignment.Center) {
@@ -374,7 +395,7 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
                             Column(Modifier.weight(1f)) {
                                 Text(app.label, color = White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                 Text(app.packageName, color = Muted, fontSize = 9.sp)
-                                Text(app.reason, color = Muted, fontSize = 10.sp, maxLines = 2)
+                                Text(app.reason, color = Muted, fontSize = 10.sp, maxLines = 1)
                             }
                             Text(if (app.riskLevel == "Системное") "СИСТЕМНОЕ" else "${app.riskLevel.uppercase()} • ${app.riskScore}/100", color = when (app.riskLevel) { "Высокий" -> Red; "Внимание" -> Amber; else -> Mint }, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                         }
@@ -394,15 +415,36 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Пакет: ${app.packageName}", fontSize = 11.sp)
-                    Text("Оценка: ${app.riskLevel}", color = when (app.riskLevel) { "Высокий" -> Red; "Внимание" -> Amber; else -> Mint }, fontWeight = FontWeight.Bold)
-                    Text("Эвристический балл: ${app.riskScore}/100", color = White, fontSize = 11.sp)
-                    Text("Причины: ${app.reason}", fontSize = 12.sp)
+                    Text("${app.riskLevel} · ${app.riskScore}/100", color = when (app.riskLevel) { "Высокий" -> Red; "Внимание" -> Amber; else -> Mint }, fontWeight = FontWeight.Bold)
+                    Text(app.reason, fontSize = 11.sp)
                     Text("SHA-256", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     Text(if (app.sha256.isBlank()) "Хеш недоступен" else app.sha256, fontSize = 9.sp)
-                    Text("Эвристическая оценка разрешений не доказывает наличие или отсутствие вредоносного кода.", fontSize = 10.sp)
+                    Text("Оценка разрешений — ориентир, не доказательство заражения.", fontSize = 10.sp)
                 }
             },
-            confirmButton = { TextButton(onClick = { selectedApp = null }) { Text("ЗАКРЫТЬ", color = Mint) } }
+            confirmButton = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (app.riskLevel == "Внимание" || app.riskLevel == "Высокий") {
+                        TextButton(
+                            onClick = {
+                                val uninstallIntent = Intent(
+                                    Intent.ACTION_DELETE,
+                                    Uri.parse("package:${app.packageName}")
+                                )
+                                runCatching {
+                                    context.startActivity(uninstallIntent)
+                                    selectedApp = null
+                                }.onFailure {
+                                    Toast.makeText(context, "Не удалось открыть удаление приложения", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        ) {
+                            Text("УДАЛИТЬ", color = Red)
+                        }
+                    }
+                    TextButton(onClick = { selectedApp = null }) { Text("ЗАКРЫТЬ", color = Mint) }
+                }
+            }
         )
     }
 
@@ -913,7 +955,7 @@ private fun SettingsScreen(
         Text("Настройки", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Text("Параметры безопасности", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(20.dp))
-        SettingRow("Версия приложения", "0.11.0", Icons.Rounded.Info)
+        SettingRow("Версия приложения", BuildConfig.VERSION_NAME, Icons.Rounded.Info)
         SettingRow("Режим анализа", "Все установленные пакеты и разрешения", Icons.Rounded.Tune)
         SettingRow("Проверка ссылок", "Локально, без отправки адресов", Icons.Rounded.WifiOff)
         SettingRow("Репутация APK", "SHA-256 lookup через MalwareBazaar", Icons.Rounded.Fingerprint)
