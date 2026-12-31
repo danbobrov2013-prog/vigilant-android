@@ -42,30 +42,36 @@ class DeviceScanner(private val context: Context) {
                 appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0
 
             val requested = info.requestedPermissions?.toSet().orEmpty()
-            val indicators = mutableListOf<String>()
-            if ("android.permission.REQUEST_INSTALL_PACKAGES" in requested) indicators += "может запрашивать установку APK"
-            if ("android.permission.SYSTEM_ALERT_WINDOW" in requested) indicators += "запрашивает показ поверх других приложений"
-            if ("android.permission.READ_SMS" in requested || "android.permission.RECEIVE_SMS" in requested) indicators += "запрашивает доступ к SMS"
-            if ("android.permission.READ_CALL_LOG" in requested) indicators += "запрашивает доступ к журналу вызовов"
-            if ("android.permission.RECORD_AUDIO" in requested) indicators += "запрашивает запись звука"
+            val assessment = PermissionRiskAnalyzer.assess(requested)
 
             val level: String
             val reason: String
+            val score: Int
             if (isSystemApp) {
                 level = "Системное"
+                score = 0
                 reason = "Предустановленное или обновлённое системное приложение. Разрешения не используются как самостоятельное основание для предупреждения."
             } else {
-                level = if (indicators.isNotEmpty()) "Внимание" else "Норма"
-                reason = if (indicators.isEmpty()) {
-                    "По базовым эвристикам отмеченные разрешения не обнаружены"
+                level = assessment.level
+                score = assessment.score
+                reason = if (assessment.indicators.isEmpty()) {
+                    "По выбранным локальным правилам значимые индикаторы не обнаружены"
                 } else {
-                    indicators.distinct().joinToString("; ") + ". Это индикаторы для проверки, а не доказательство вредоносности."
+                    assessment.indicators.joinToString("; ") +
+                        ". Эвристический балл: ${assessment.score}/100. Это сигнал для проверки, а не доказательство вредоносности."
                 }
             }
 
             val label = runCatching { resolve.loadLabel(pm).toString() }.getOrDefault(packageName)
             val hash = appInfo.sourceDir?.let(::sha256File).orEmpty()
-            AppFinding(label, packageName, level, reason, hash)
+            AppFinding(
+                label = label,
+                packageName = packageName,
+                riskLevel = level,
+                reason = reason,
+                sha256 = hash,
+                riskScore = score
+            )
         }.distinctBy { it.packageName }.sortedWith(
             compareBy<AppFinding> { when (it.riskLevel) {
                 "Высокий" -> 0
