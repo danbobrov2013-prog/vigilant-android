@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zenx.vigilant.security.ApkInspector
+import com.zenx.vigilant.security.BackgroundScanScheduler
 import com.zenx.vigilant.security.ApkReport
 import com.zenx.vigilant.security.AppFinding
 import com.zenx.vigilant.security.DeviceScanner
@@ -80,6 +81,11 @@ private fun VigilantApp() {
     val appContext = LocalContext.current
     val settingsStore = remember(appContext) { appContext.getSharedPreferences("vigilant_settings", 0) }
     var autoScan by remember { mutableStateOf(settingsStore.getBoolean("auto_scan", true)) }
+    var backgroundScanEnabled by remember { mutableStateOf(settingsStore.getBoolean("background_scan", false)) }
+    LaunchedEffect(backgroundScanEnabled) {
+        settingsStore.edit().putBoolean("background_scan", backgroundScanEnabled).apply()
+        BackgroundScanScheduler.setEnabled(appContext, backgroundScanEnabled)
+    }
     val historyStore = remember(appContext) { ScanHistoryStore(appContext) }
     var history by remember { mutableStateOf(historyStore.load()) }
     val scope = rememberCoroutineScope()
@@ -156,10 +162,18 @@ private fun VigilantApp() {
                 2 -> LinkCheckScreen(padding)
                 3 -> HashReputationScreen(padding)
                 4 -> LogScreen(padding, history)
-                else -> SettingsScreen(padding, autoScan, onAutoScanChange = { enabled ->
-                    autoScan = enabled
-                    settingsStore.edit().putBoolean("auto_scan", enabled).apply()
-                })
+                else -> SettingsScreen(
+                    padding = padding,
+                    autoScan = autoScan,
+                    backgroundScanEnabled = backgroundScanEnabled,
+                    onAutoScanChange = { enabled ->
+                        autoScan = enabled
+                        settingsStore.edit().putBoolean("auto_scan", enabled).apply()
+                    },
+                    onBackgroundScanChange = { enabled ->
+                        backgroundScanEnabled = enabled
+                    }
+                )
             }
             }
         }
@@ -259,7 +273,7 @@ private fun OverviewScreen(
                 }
             }
         }
-        item { Text("VIGILANT CORE  •  VERSION 0.9.0", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
+        item { Text("VIGILANT CORE  •  VERSION 0.10.0", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
     }
 }
 
@@ -406,6 +420,26 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
                         Text("Android API: min ${report.minSdk} • target ${report.targetSdk}", fontSize = 10.sp)
                         Text("Отладочная сборка: ${if (report.debuggable) "да" else "нет"}", color = if (report.debuggable) Amber else Muted, fontSize = 10.sp)
                         Text("Резервное копирование: ${if (report.allowBackup) "разрешено" else "не разрешено"}", fontSize = 10.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "КРИПТОГРАФИЧЕСКАЯ ПОДПИСЬ",
+                            color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp
+                        )
+                        Text(
+                            if (report.signatureVerified) "Подпись проверена" else "Подпись НЕ подтверждена",
+                            color = if (report.signatureVerified) Mint else Red,
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "Схемы: ${report.signatureSchemes.joinToString().ifBlank { "не определены" }}",
+                            color = Muted, fontSize = 10.sp
+                        )
+                        report.signatureSignerSha256.forEach { signer ->
+                            Text("SHA-256 подписанта: $signer", color = Muted, fontSize = 9.sp)
+                        }
+                        report.signatureIssues.forEach { issue ->
+                            Text("Ошибка подписи: $issue", color = Red, fontSize = 9.sp)
+                        }
                         Spacer(Modifier.height(5.dp))
                         Text("SHA-256 APK", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         Text(report.sha256, fontSize = 9.sp)
@@ -758,14 +792,20 @@ private fun HistoryPill(label: String, tint: Color) {
 }
 
 @Composable
-private fun SettingsScreen(padding: PaddingValues, autoScan: Boolean, onAutoScanChange: (Boolean) -> Unit) {
+private fun SettingsScreen(
+    padding: PaddingValues,
+    autoScan: Boolean,
+    backgroundScanEnabled: Boolean,
+    onAutoScanChange: (Boolean) -> Unit,
+    onBackgroundScanChange: (Boolean) -> Unit
+) {
     val appContext = LocalContext.current
     Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
         Spacer(Modifier.height(22.dp))
         Text("Настройки", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Text("Параметры безопасности", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(20.dp))
-        SettingRow("Версия приложения", "0.9.0", Icons.Rounded.Info)
+        SettingRow("Версия приложения", "0.10.0", Icons.Rounded.Info)
         SettingRow("Режим анализа", "Локальная эвристическая проверка", Icons.Rounded.Tune)
         SettingRow("Проверка ссылок", "Локально, без отправки адресов", Icons.Rounded.WifiOff)
         SettingRow("Репутация APK", "SHA-256 lookup через MalwareBazaar", Icons.Rounded.Fingerprint)
@@ -779,6 +819,21 @@ private fun SettingsScreen(padding: PaddingValues, autoScan: Boolean, onAutoScan
                     Text("Проверять доступные приложения при открытии VIGILANT", color = Muted, fontSize = 10.sp)
                 }
                 Switch(checked = autoScan, onCheckedChange = onAutoScanChange, colors = SwitchDefaults.colors(checkedThumbColor = Ink, checkedTrackColor = Mint))
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp)) {
+            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Schedule, null, tint = Mint)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Фоновая проверка", color = White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("Примерно раз в 24 часа, когда батарея не разряжена. Без постоянной службы.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                }
+                Switch(
+                    checked = backgroundScanEnabled,
+                    onCheckedChange = onBackgroundScanChange,
+                    colors = SwitchDefaults.colors(checkedThumbColor = Ink, checkedTrackColor = Mint)
+                )
             }
         }
         Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp)) {
