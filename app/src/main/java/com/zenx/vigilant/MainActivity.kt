@@ -768,6 +768,7 @@ private fun SettingsScreen(padding: PaddingValues, autoScan: Boolean, onAutoScan
         SettingRow("Версия приложения", "0.9.0", Icons.Rounded.Info)
         SettingRow("Режим анализа", "Локальная эвристическая проверка", Icons.Rounded.Tune)
         SettingRow("Проверка ссылок", "Локально, без отправки адресов", Icons.Rounded.WifiOff)
+        SettingRow("Репутация APK", "SHA-256 lookup через MalwareBazaar", Icons.Rounded.Fingerprint)
         SettingRow("Конфиденциальность", "Результаты остаются на устройстве", Icons.Rounded.Lock)
         Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp)) {
             Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
