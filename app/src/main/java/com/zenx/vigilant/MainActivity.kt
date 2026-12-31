@@ -42,6 +42,9 @@ import com.zenx.vigilant.security.AppFinding
 import com.zenx.vigilant.security.DeviceScanner
 import com.zenx.vigilant.security.LinkInspector
 import com.zenx.vigilant.security.LinkReport
+import com.zenx.vigilant.security.MalwareBazaarClient
+import com.zenx.vigilant.security.MalwareBazaarResult
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.zenx.vigilant.security.ScanHistoryStore
 import com.zenx.vigilant.security.ScanRecord
 import java.text.SimpleDateFormat
@@ -108,8 +111,8 @@ private fun VigilantApp() {
             containerColor = Ink,
             bottomBar = {
                 NavigationBar(containerColor = Panel, contentColor = Muted) {
-                    val items = listOf("Обзор", "Приложения", "Ссылки", "Журнал", "Настройки")
-                    val icons = listOf(Icons.Rounded.Shield, Icons.Rounded.Apps, Icons.Rounded.Link, Icons.Rounded.History, Icons.Rounded.Settings)
+                    val items = listOf("Обзор", "Приложения", "Ссылки", "Хеши", "Журнал", "Настройки")
+                    val icons = listOf(Icons.Rounded.Shield, Icons.Rounded.Apps, Icons.Rounded.Link, Icons.Rounded.Fingerprint, Icons.Rounded.History, Icons.Rounded.Settings)
                     items.forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = selected == index,
@@ -151,7 +154,8 @@ private fun VigilantApp() {
                 )
                 1 -> AppsScreen(padding, findings, scanComplete)
                 2 -> LinkCheckScreen(padding)
-                3 -> LogScreen(padding, history)
+                3 -> HashReputationScreen(padding)
+                4 -> LogScreen(padding, history)
                 else -> SettingsScreen(padding, autoScan, onAutoScanChange = { enabled ->
                     autoScan = enabled
                     settingsStore.edit().putBoolean("auto_scan", enabled).apply()
@@ -255,7 +259,7 @@ private fun OverviewScreen(
                 }
             }
         }
-        item { Text("VIGILANT CORE  •  VERSION 0.8.0", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
+        item { Text("VIGILANT CORE  •  VERSION 0.9.0", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
     }
 }
 
@@ -433,6 +437,163 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
 }
 
 @Composable
+private fun HashReputationScreen(padding: PaddingValues) {
+    var hash by remember { mutableStateOf("") }
+    var authKey by remember { mutableStateOf("") }
+    var checking by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<MalwareBazaarResult?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(padding),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Text("Репутация APK", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text("Сверка SHA-256 с MalwareBazaar", color = Muted, fontSize = 11.sp)
+        }
+        item {
+            Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("SHA-256 ФАЙЛА", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Spacer(Modifier.height(7.dp))
+                    OutlinedTextField(
+                        value = hash,
+                        onValueChange = {
+                            hash = it
+                            result = null
+                            error = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("64 символа SHA-256", color = Muted) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = White, unfocusedTextColor = White,
+                            focusedBorderColor = Mint, unfocusedBorderColor = Panel2,
+                            cursorColor = Mint
+                        )
+                    )
+                    Spacer(Modifier.height(13.dp))
+                    Text("AUTH-KEY MALWAREBAZAAR", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Spacer(Modifier.height(7.dp))
+                    OutlinedTextField(
+                        value = authKey,
+                        onValueChange = {
+                            authKey = it
+                            error = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Ключ API", color = Muted) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = White, unfocusedTextColor = White,
+                            focusedBorderColor = Mint, unfocusedBorderColor = Panel2,
+                            cursorColor = Mint
+                        )
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            checking = true
+                            result = null
+                            error = null
+                            scope.launch {
+                                try {
+                                    result = withContext(Dispatchers.IO) {
+                                        MalwareBazaarClient.lookup(hash, authKey)
+                                    }
+                                } catch (exception: Exception) {
+                                    error = exception.message ?: "Не удалось проверить хеш"
+                                } finally {
+                                    checking = false
+                                }
+                            }
+                        },
+                        enabled = !checking && hash.isNotBlank() && authKey.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth().height(49.dp),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink)
+                    ) {
+                        if (checking) {
+                            CircularProgressIndicator(Modifier.size(17.dp), color = Ink, strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Rounded.Fingerprint, null)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (checking) "ПРОВЕРКА..." else "ПРОВЕРИТЬ SHA-256", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+                    }
+                    error?.let {
+                        Spacer(Modifier.height(10.dp))
+                        Text(it, color = Red, fontSize = 11.sp, lineHeight = 16.sp)
+                    }
+                }
+            }
+        }
+        item {
+            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(15.dp), verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Rounded.Lock, null, tint = Mint, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "По нажатию отправляется только SHA-256 и введённый ключ авторизации. Сам APK и его содержимое не загружаются. Ключ не сохраняется в настройках приложения и остаётся только в памяти этого экрана.",
+                        color = Muted, fontSize = 10.sp, lineHeight = 15.sp
+                    )
+                }
+            }
+        }
+        result?.let { lookup ->
+            item {
+                when (lookup) {
+                    is MalwareBazaarResult.KnownThreat -> {
+                        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text("СОВПАДЕНИЕ В БАЗЕ", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                Spacer(Modifier.height(8.dp))
+                                Text("Хеш известен MalwareBazaar", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(8.dp))
+                                Text("SHA-256", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text(lookup.sha256, color = White, fontSize = 9.sp)
+                                if (lookup.malwareFamily.isNotBlank()) {
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("Семейство: ${lookup.malwareFamily}", color = Amber, fontSize = 12.sp)
+                                }
+                                if (lookup.fileName.isNotBlank()) Text("Имя в базе: ${lookup.fileName}", color = Muted, fontSize = 10.sp)
+                                if (lookup.firstSeen.isNotBlank()) Text("Впервые замечен: ${lookup.firstSeen}", color = Muted, fontSize = 10.sp)
+                                if (lookup.tags.isNotEmpty()) Text("Метки: ${lookup.tags.joinToString()}", color = Muted, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    is MalwareBazaarResult.NotFound -> {
+                        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text("СОВПАДЕНИЕ НЕ НАЙДЕНО", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                Spacer(Modifier.height(8.dp))
+                                Text("Хеш не найден в MalwareBazaar", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(6.dp))
+                                Text("Это не означает, что файл безопасен: база содержит только известные сервису образцы.", color = Amber, fontSize = 11.sp, lineHeight = 16.sp)
+                                Spacer(Modifier.height(6.dp))
+                                Text(lookup.sha256, color = Muted, fontSize = 9.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Text(
+                "Проверка выполняется только после твоего нажатия. Это репутационный поиск по одному хешу, а не полное сканирование содержимого APK.",
+                color = Muted, fontSize = 10.sp, lineHeight = 15.sp
+            )
+        }
+    }
+}
+
+@Composable
 private fun LinkCheckScreen(padding: PaddingValues) {
     var address by remember { mutableStateOf("") }
     var report by remember { mutableStateOf<LinkReport?>(null) }
@@ -604,7 +765,7 @@ private fun SettingsScreen(padding: PaddingValues, autoScan: Boolean, onAutoScan
         Text("Настройки", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Text("Параметры безопасности", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(20.dp))
-        SettingRow("Версия приложения", "0.8.0", Icons.Rounded.Info)
+        SettingRow("Версия приложения", "0.9.0", Icons.Rounded.Info)
         SettingRow("Режим анализа", "Локальная эвристическая проверка", Icons.Rounded.Tune)
         SettingRow("Проверка ссылок", "Локально, без отправки адресов", Icons.Rounded.WifiOff)
         SettingRow("Конфиденциальность", "Результаты остаются на устройстве", Icons.Rounded.Lock)
