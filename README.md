@@ -2,7 +2,7 @@
 
 A native Android security inspection app built with Kotlin and Jetpack Compose.
 
-## Current version — 0.11.0
+## Current version — 0.11.1
 
 - Dark security dashboard with scan status and result counters.
 - Local inventory of all installed packages using Android's broad package-visibility permission.
@@ -40,7 +40,7 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Important security limitations
 
-VIGILANT 0.11.0 combines local inspection with explicit online hash reputation lookup and optional scheduled scans, not a certified antivirus or real-time malware protection service. Permission-based heuristics can produce false positives and cannot prove that an app is malicious or safe. The app declares `QUERY_ALL_PACKAGES` because a full installed-package inventory is core functionality of this security utility. Google Play restricts this permission to approved core use cases; this repository's direct APK distribution does not itself imply Play approval. Android and device-management restrictions may still limit package details.
+VIGILANT 0.11.1 combines local inspection with explicit online hash reputation lookup and optional scheduled scans, not a certified antivirus or real-time malware protection service. Permission-based heuristics can produce false positives and cannot prove that an app is malicious or safe. The app declares `QUERY_ALL_PACKAGES` because a full installed-package inventory is core functionality of this security utility. Google Play restricts this permission to approved core use cases; direct APK distribution does not itself imply Play approval. Android and device-management restrictions may still limit package details.
 
 APK signature verification proves that the package contents match the signer certificate; it does not prove that the signer is reputable or that the application is harmless. APK metadata and certificate fingerprints help identify files and compare builds, but do not establish that a file is trustworthy. Installed-app analysis and URL heuristics run locally. The URL checker does not query DNS, inspect certificates, or fetch web pages. The optional MalwareBazaar hash lookup is online and sends the selected SHA-256 hash plus the user's API key to MalwareBazaar; the APK itself is never uploaded. The community API requires an Auth-Key and is subject to its fair-use rules. A hash not found in the database is not proof that a file is safe.
 
