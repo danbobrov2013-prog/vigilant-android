@@ -8,6 +8,13 @@ import android.provider.OpenableColumns
 import java.io.File
 import java.security.MessageDigest
 
+data class ApkExportedComponent(
+    val type: String,
+    val name: String,
+    val permission: String?,
+    val isProtected: Boolean
+)
+
 data class ApkReport(
     val fileName: String,
     val packageName: String,
@@ -24,7 +31,9 @@ data class ApkReport(
     val signatureVerified: Boolean,
     val signatureSchemes: List<String>,
     val signatureSignerSha256: List<String>,
-    val signatureIssues: List<String>
+    val signatureIssues: List<String>,
+    val exportedComponents: List<ApkExportedComponent>,
+    val unprotectedExportedCount: Int
 )
 
 object ApkInspector {
@@ -77,6 +86,7 @@ object ApkInspector {
             val appInfo = packageInfo.applicationInfo
             val certHash = certificateSha256(packageInfo)
             val signatureReport = ApkSignatureVerifier.verify(tempFile)
+            val exportedComponents = extractExportedComponents(packageInfo)
 
             ApkReport(
                 fileName = fileName,
@@ -94,22 +104,85 @@ object ApkInspector {
                 signatureVerified = signatureReport.verified,
                 signatureSchemes = signatureReport.schemes,
                 signatureSignerSha256 = signatureReport.signerSha256,
-                signatureIssues = signatureReport.issues
+                signatureIssues = signatureReport.issues,
+                exportedComponents = exportedComponents,
+                unprotectedExportedCount = exportedComponents.count { !it.isProtected }
             )
         } finally {
             tempFile.delete()
         }
     }
 
+
+    private fun extractExportedComponents(info: PackageInfo): List<ApkExportedComponent> =
+        buildList {
+            info.activities.orEmpty().filter { it.exported }.forEach { component ->
+                val permission = component.permission?.takeIf { it.isNotBlank() }
+                add(
+                    ApkExportedComponent(
+                        type = "Activity",
+                        name = component.name,
+                        permission = permission,
+                        isProtected = permission != null
+                    )
+                )
+            }
+
+            info.services.orEmpty().filter { it.exported }.forEach { component ->
+                val permission = component.permission?.takeIf { it.isNotBlank() }
+                add(
+                    ApkExportedComponent(
+                        type = "Service",
+                        name = component.name,
+                        permission = permission,
+                        isProtected = permission != null
+                    )
+                )
+            }
+
+            info.receivers.orEmpty().filter { it.exported }.forEach { component ->
+                val permission = component.permission?.takeIf { it.isNotBlank() }
+                add(
+                    ApkExportedComponent(
+                        type = "Receiver",
+                        name = component.name,
+                        permission = permission,
+                        isProtected = permission != null
+                    )
+                )
+            }
+
+            info.providers.orEmpty().filter { it.exported }.forEach { component ->
+                val readPermission = component.readPermission?.takeIf { it.isNotBlank() }
+                val writePermission = component.writePermission?.takeIf { it.isNotBlank() }
+                val permission = listOfNotNull(
+                    readPermission?.let { "чтение: $it" },
+                    writePermission?.let { "запись: $it" }
+                ).joinToString("; ").ifBlank { null }
+                add(
+                    ApkExportedComponent(
+                        type = "Provider",
+                        name = component.name,
+                        permission = permission,
+                        isProtected = readPermission != null && writePermission != null
+                    )
+                )
+            }
+        }
+
     @Suppress("DEPRECATION")
     private fun readPackageInfo(context: Context, file: File): PackageInfo? {
-        val flags = if (Build.VERSION.SDK_INT >= 28) {
-            android.content.pm.PackageManager.GET_PERMISSIONS or
+        val componentFlags =
+            android.content.pm.PackageManager.GET_ACTIVITIES or
+                android.content.pm.PackageManager.GET_SERVICES or
+                android.content.pm.PackageManager.GET_RECEIVERS or
+                android.content.pm.PackageManager.GET_PROVIDERS
+        val flags = componentFlags or android.content.pm.PackageManager.GET_PERMISSIONS or
+            if (Build.VERSION.SDK_INT >= 28) {
                 android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
-        } else {
-            android.content.pm.PackageManager.GET_PERMISSIONS or
+            } else {
                 android.content.pm.PackageManager.GET_SIGNATURES
-        }
+            }
         return if (Build.VERSION.SDK_INT >= 33) {
             context.packageManager.getPackageArchiveInfo(
                 file.absolutePath,
