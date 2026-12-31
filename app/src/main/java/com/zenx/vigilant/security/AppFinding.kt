@@ -5,5 +5,6 @@ data class AppFinding(
     val packageName: String,
     val riskLevel: String,
     val reason: String,
-    val sha256: String
+    val sha256: String,
+    val riskScore: Int = 0
 )
