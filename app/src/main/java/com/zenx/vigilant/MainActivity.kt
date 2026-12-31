@@ -434,6 +434,7 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
                             "Схемы: ${report.signatureSchemes.joinToString().ifBlank { "не определены" }}",
                             color = Muted, fontSize = 10.sp
                         )
+                        Text("Подтверждение подписи показывает целостность APK, но само по себе не означает, что разработчик заслуживает доверия.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
                         report.signatureSignerSha256.forEach { signer ->
                             Text("SHA-256 подписанта: $signer", color = Muted, fontSize = 9.sp)
                         }
