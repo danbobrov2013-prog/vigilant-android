@@ -433,7 +433,7 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
 @Composable
 private fun LinkCheckScreen(padding: PaddingValues) {
     var address by remember { mutableStateOf("") }
-    var report by remember { mutableStateOf<com.zenx.vigilant.security.LinkReport?>(null) }
+    var report by remember { mutableStateOf<LinkReport?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
@@ -472,7 +472,7 @@ private fun LinkCheckScreen(padding: PaddingValues) {
                     Button(
                         onClick = {
                             try {
-                                report = com.zenx.vigilant.security.LinkInspector.inspect(address)
+                                report = LinkInspector.inspect(address)
                                 error = null
                             } catch (exception: IllegalArgumentException) {
                                 report = null
