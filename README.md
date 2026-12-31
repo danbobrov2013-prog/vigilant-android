@@ -2,7 +2,7 @@
 
 A native Android security inspection app built with Kotlin and Jetpack Compose.
 
-## Current version — 0.10.0
+## Current version — 0.11.0
 
 - Dark security dashboard with scan status and result counters.
 - Local inventory of launcher-visible applications.
@@ -15,6 +15,7 @@ A native Android security inspection app built with Kotlin and Jetpack Compose.
 - APK manifest metadata, requested permissions, and streaming SHA-256 calculation.
 - APK report includes min/target Android API, debuggable flag, backup flag, and signing-certificate SHA-256 fingerprint.
 - APK signatures are cryptographically verified with Google's apksig library; the report lists verified schemes, signer fingerprints, and validation errors.
+- APK manifest inspection lists exported activities, services, receivers, and providers, including declared component-level permission protection. Exported components are review signals, not automatic vulnerability findings.
 - Temporary APK copies are deleted after inspection; no broad storage permission is requested.
 - Offline URL inspection with HTTP, user-info, Punycode, IP-host, unusual-port, redirect-parameter, and short-link indicators.
 - SHA-256 reputation lookup for APK files through the MalwareBazaar community API.
@@ -39,7 +40,7 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Important security limitations
 
-VIGILANT 0.10.0 combines local inspection with explicit online hash reputation lookup and optional scheduled scans, not a certified antivirus or real-time malware protection service. Permission-based heuristics can produce false positives and cannot prove that an app is malicious or safe. Android package visibility also limits which applications VIGILANT can inspect. This build intentionally inspects launcher-visible apps and does not request broad package visibility.
+VIGILANT 0.11.0 combines local inspection with explicit online hash reputation lookup and optional scheduled scans, not a certified antivirus or real-time malware protection service. Permission-based heuristics can produce false positives and cannot prove that an app is malicious or safe. Android package visibility also limits which applications VIGILANT can inspect. This build intentionally inspects launcher-visible apps and does not request broad package visibility.
 
 APK signature verification proves that the package contents match the signer certificate; it does not prove that the signer is reputable or that the application is harmless. APK metadata and certificate fingerprints help identify files and compare builds, but do not establish that a file is trustworthy. Installed-app analysis and URL heuristics run locally. The URL checker does not query DNS, inspect certificates, or fetch web pages. The optional MalwareBazaar hash lookup is online and sends the selected SHA-256 hash plus the user's API key to MalwareBazaar; the APK itself is never uploaded. The community API requires an Auth-Key and is subject to its fair-use rules. A hash not found in the database is not proof that a file is safe.
 
