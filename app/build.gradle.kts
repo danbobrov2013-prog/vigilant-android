@@ -1,3 +1,5 @@
+val vigilantFeedPublicKey = providers.gradleProperty("VIGILANT_FEED_PUBLIC_KEY_BASE64").orElse("").get()
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -16,7 +18,14 @@ android {
         versionName = "0.10.0"
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    defaultConfig {
+        buildConfigField("String", "VIGILANT_FEED_PUBLIC_KEY_BASE64", "\"$vigilantFeedPublicKey\"")
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
