@@ -2,11 +2,12 @@
 
 A native Android security inspection app built with Kotlin and Jetpack Compose.
 
-## Current version — 0.7.0
+## Current version — 0.8.0
 
 - Dark security dashboard with scan status and result counters.
 - Local inventory of launcher-visible applications.
-- Heuristic review of selected high-impact permissions for user-installed apps.
+- Weighted permission-risk scoring for user-installed apps, including additional points for risky permission combinations.
+- The score is an explainable heuristic signal, not a malware probability or verdict.
 - System and updated system apps are classified separately and are not warned solely for requesting platform permissions.
 - Permission indicators are review signals, not malware verdicts.
 - SHA-256 calculation for accessible installed APK files.
@@ -32,7 +33,7 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Important security limitations
 
-VIGILANT 0.7.0 is a local inspection tool, not a certified antivirus or real-time malware protection service. Permission-based heuristics can produce false positives and cannot prove that an app is malicious or safe. Android package visibility also limits which applications VIGILANT can inspect. This build intentionally inspects launcher-visible apps and does not request broad package visibility.
+VIGILANT 0.8.0 is a local inspection tool, not a certified antivirus or real-time malware protection service. Permission-based heuristics can produce false positives and cannot prove that an app is malicious or safe. Android package visibility also limits which applications VIGILANT can inspect. This build intentionally inspects launcher-visible apps and does not request broad package visibility.
 
 APK metadata and certificate fingerprints help identify files and compare builds, but do not establish that a file is trustworthy. The app currently performs local analysis only. The URL checker does not query DNS, inspect certificates, fetch web pages, or use a current malicious-site reputation database. A low heuristic score is not proof that a link is safe. It does not upload app names, APK files, hashes, or scan results to a server.
 
