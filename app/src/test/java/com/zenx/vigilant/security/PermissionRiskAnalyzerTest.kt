@@ -14,10 +14,10 @@ class PermissionRiskAnalyzerTest {
     }
 
     @Test
-    fun aSensitivePermissionProducesAnAttentionSignal() {
+    fun ordinaryMicrophonePermissionDoesNotCreateFalseAlarm() {
         val result = PermissionRiskAnalyzer.assess(setOf("android.permission.RECORD_AUDIO"))
-        assertEquals(8, result.score)
-        assertEquals("Внимание", result.level)
+        assertEquals(4, result.score)
+        assertEquals("Норма", result.level)
     }
 
     @Test
@@ -28,9 +28,9 @@ class PermissionRiskAnalyzerTest {
                 "android.permission.REQUEST_INSTALL_PACKAGES"
             )
         )
-        assertEquals(47, result.score)
+        assertEquals(56, result.score)
         assertEquals("Высокий", result.level)
-        assertTrue(result.indicators.any { it.contains("Сочетание доступа к SMS") })
+        assertTrue(result.indicators.any { it.contains("Сочетание SMS и установки APK") })
     }
 
     @Test
@@ -42,10 +42,40 @@ class PermissionRiskAnalyzerTest {
     }
 
     @Test
+    fun overlayAndApkInstallCombinationProducesAttention() {
+        val result = PermissionRiskAnalyzer.assess(
+            setOf(
+                "android.permission.SYSTEM_ALERT_WINDOW",
+                "android.permission.REQUEST_INSTALL_PACKAGES"
+            )
+        )
+        assertEquals(46, result.score)
+        assertEquals("Внимание", result.level)
+    }
+
+    @Test
+    fun declaredAccessibilityServiceIsIncludedInRiskAssessment() {
+        val result = PermissionRiskAnalyzer.assess(
+            setOf("android.permission.SYSTEM_ALERT_WINDOW"),
+            setOf("android.permission.BIND_ACCESSIBILITY_SERVICE")
+        )
+        assertEquals(54, result.score)
+        assertEquals("Высокий", result.level)
+    }
+
+    @Test
+    fun sendingSmsIsAnAttentionSignal() {
+        val result = PermissionRiskAnalyzer.assess(setOf("android.permission.SEND_SMS"))
+        assertEquals(25, result.score)
+        assertEquals("Внимание", result.level)
+    }
+
+    @Test
     fun scoreIsBoundedAtOneHundred() {
         val allSignals = setOf(
             "android.permission.READ_SMS",
             "android.permission.RECEIVE_SMS",
+            "android.permission.SEND_SMS",
             "android.permission.REQUEST_INSTALL_PACKAGES",
             "android.permission.SYSTEM_ALERT_WINDOW",
             "android.permission.READ_CALL_LOG",
@@ -53,8 +83,21 @@ class PermissionRiskAnalyzerTest {
             "android.permission.READ_CONTACTS",
             "android.permission.ACCESS_FINE_LOCATION",
             "android.permission.ACCESS_BACKGROUND_LOCATION",
-            "android.permission.QUERY_ALL_PACKAGES"
+            "android.permission.QUERY_ALL_PACKAGES",
+            "android.permission.MANAGE_EXTERNAL_STORAGE",
+            "android.permission.PACKAGE_USAGE_STATS",
+            "android.permission.READ_PHONE_STATE",
+            "android.permission.RECEIVE_BOOT_COMPLETED",
+            "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
         )
-        assertEquals(100, PermissionRiskAnalyzer.assess(allSignals).score)
+        val result = PermissionRiskAnalyzer.assess(
+            allSignals,
+            setOf(
+                "android.permission.BIND_ACCESSIBILITY_SERVICE",
+                "android.permission.BIND_DEVICE_ADMIN",
+                "android.permission.BIND_VPN_SERVICE"
+            )
+        )
+        assertEquals(100, result.score)
     }
 }
