@@ -20,7 +20,11 @@ data class ApkReport(
     val targetSdk: Int,
     val debuggable: Boolean,
     val allowBackup: Boolean,
-    val certificateSha256: String
+    val certificateSha256: String,
+    val signatureVerified: Boolean,
+    val signatureSchemes: List<String>,
+    val signatureSignerSha256: List<String>,
+    val signatureIssues: List<String>
 )
 
 object ApkInspector {
@@ -72,6 +76,7 @@ object ApkInspector {
             val versionCode = if (Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode else packageInfo.versionCode.toLong()
             val appInfo = packageInfo.applicationInfo
             val certHash = certificateSha256(packageInfo)
+            val signatureReport = ApkSignatureVerifier.verify(tempFile)
 
             ApkReport(
                 fileName = fileName,
@@ -85,7 +90,11 @@ object ApkInspector {
                 targetSdk = appInfo?.targetSdkVersion ?: 0,
                 debuggable = appInfo != null && (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0,
                 allowBackup = appInfo != null && (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP) != 0,
-                certificateSha256 = certHash
+                certificateSha256 = certHash,
+                signatureVerified = signatureReport.verified,
+                signatureSchemes = signatureReport.schemes,
+                signatureSignerSha256 = signatureReport.signerSha256,
+                signatureIssues = signatureReport.issues
             )
         } finally {
             tempFile.delete()
