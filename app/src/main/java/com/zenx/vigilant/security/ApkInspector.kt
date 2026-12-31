@@ -1,6 +1,7 @@
 package com.zenx.vigilant.security
 
 import android.content.Context
+import android.content.pm.PackageInfo
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
@@ -14,7 +15,12 @@ data class ApkReport(
     val versionCode: Long,
     val sha256: String,
     val permissions: List<String>,
-    val indicators: List<String>
+    val indicators: List<String>,
+    val minSdk: Int,
+    val targetSdk: Int,
+    val debuggable: Boolean,
+    val allowBackup: Boolean,
+    val certificateSha256: String
 )
 
 object ApkInspector {
@@ -46,20 +52,8 @@ object ApkInspector {
             } ?: error("Не удалось открыть выбранный файл")
 
             require(totalBytes > 0) { "Выбранный файл пуст" }
-            val packageInfo = if (Build.VERSION.SDK_INT >= 33) {
-                context.packageManager.getPackageArchiveInfo(
-                    tempFile.absolutePath,
-                    android.content.pm.PackageManager.PackageInfoFlags.of(
-                        android.content.pm.PackageManager.GET_PERMISSIONS.toLong()
-                    )
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.getPackageArchiveInfo(
-                    tempFile.absolutePath,
-                    android.content.pm.PackageManager.GET_PERMISSIONS
-                )
-            } ?: error("Android не смог прочитать манифест APK. Возможно, файл повреждён или не является APK.")
+            val packageInfo = readPackageInfo(context, tempFile)
+                ?: error("Android не смог прочитать манифест APK. Возможно, файл повреждён или не является APK.")
 
             val permissions = packageInfo.requestedPermissions?.toList().orEmpty().sorted()
             val indicators = buildList {
@@ -70,10 +64,14 @@ object ApkInspector {
                 if ("android.permission.RECORD_AUDIO" in permissions) add("Запрашивает запись звука")
                 if ("android.permission.READ_CONTACTS" in permissions) add("Запрашивает доступ к контактам")
                 if ("android.permission.ACCESS_FINE_LOCATION" in permissions) add("Запрашивает точную геолокацию")
+                if ("android.permission.ACCESS_BACKGROUND_LOCATION" in permissions) add("Запрашивает фоновый доступ к геолокации")
+                if ("android.permission.QUERY_ALL_PACKAGES" in permissions) add("Запрашивает видимость установленных приложений")
             }
 
             @Suppress("DEPRECATION")
             val versionCode = if (Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode else packageInfo.versionCode.toLong()
+            val appInfo = packageInfo.applicationInfo
+            val certHash = certificateSha256(packageInfo)
 
             ApkReport(
                 fileName = fileName,
@@ -82,10 +80,47 @@ object ApkInspector {
                 versionCode = versionCode,
                 sha256 = digest.digest().joinToString("") { "%02x".format(it) },
                 permissions = permissions,
-                indicators = indicators
+                indicators = indicators,
+                minSdk = appInfo?.minSdkVersion ?: 0,
+                targetSdk = appInfo?.targetSdkVersion ?: 0,
+                debuggable = appInfo != null && (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0,
+                allowBackup = appInfo != null && (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP) != 0,
+                certificateSha256 = certHash
             )
         } finally {
             tempFile.delete()
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readPackageInfo(context: Context, file: File): PackageInfo? {
+        val flags = if (Build.VERSION.SDK_INT >= 28) {
+            android.content.pm.PackageManager.GET_PERMISSIONS or
+                android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            android.content.pm.PackageManager.GET_PERMISSIONS or
+                android.content.pm.PackageManager.GET_SIGNATURES
+        }
+        return if (Build.VERSION.SDK_INT >= 33) {
+            context.packageManager.getPackageArchiveInfo(
+                file.absolutePath,
+                android.content.pm.PackageManager.PackageInfoFlags.of(flags.toLong())
+            )
+        } else {
+            context.packageManager.getPackageArchiveInfo(file.absolutePath, flags)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun certificateSha256(info: PackageInfo): String {
+        val signatures = if (Build.VERSION.SDK_INT >= 28) {
+            info.signingInfo?.apkContentsSigners
+        } else {
+            info.signatures
+        }
+        val signature = signatures?.firstOrNull() ?: return ""
+        return MessageDigest.getInstance("SHA-256")
+            .digest(signature.toByteArray())
+            .joinToString("") { "%02x".format(it) }
     }
 }
