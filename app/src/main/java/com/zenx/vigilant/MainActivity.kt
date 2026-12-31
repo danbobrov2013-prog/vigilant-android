@@ -252,7 +252,7 @@ private fun OverviewScreen(
                 }
             }
         }
-        item { Text("VIGILANT CORE  •  VERSION 0.5.0", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
+        item { Text("VIGILANT CORE  •  VERSION 0.6.0", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
     }
 }
 
@@ -395,9 +395,15 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
                         Text(report.fileName, color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Text("Пакет: ${report.packageName}", fontSize = 10.sp)
                         Text("Версия: ${report.versionName} (${report.versionCode})", fontSize = 10.sp)
+                        Text("Android API: min ${report.minSdk} • target ${report.targetSdk}", fontSize = 10.sp)
+                        Text("Отладочная сборка: ${if (report.debuggable) "да" else "нет"}", color = if (report.debuggable) Amber else Muted, fontSize = 10.sp)
+                        Text("Резервное копирование: ${if (report.allowBackup) "разрешено" else "не разрешено"}", fontSize = 10.sp)
                         Spacer(Modifier.height(5.dp))
-                        Text("SHA-256", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text("SHA-256 APK", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         Text(report.sha256, fontSize = 9.sp)
+                        Spacer(Modifier.height(7.dp))
+                        Text("SHA-256 СЕРТИФИКАТА ПОДПИСИ", color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                        Text(if (report.certificateSha256.isBlank()) "Сертификат недоступен" else report.certificateSha256, fontSize = 9.sp)
                         Spacer(Modifier.height(8.dp))
                         Text("ЭВРИСТИЧЕСКИЕ ИНДИКАТОРЫ", color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                         if (report.indicators.isEmpty()) {
@@ -473,7 +479,7 @@ private fun SettingsScreen(padding: PaddingValues, autoScan: Boolean, onAutoScan
         Text("Настройки", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Text("Параметры безопасности", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(20.dp))
-        SettingRow("Версия приложения", "0.5.0", Icons.Rounded.Info)
+        SettingRow("Версия приложения", "0.6.0", Icons.Rounded.Info)
         SettingRow("Режим анализа", "Локальная эвристическая проверка", Icons.Rounded.Tune)
         SettingRow("Сетевые запросы", "Не используются сканером", Icons.Rounded.WifiOff)
         SettingRow("Конфиденциальность", "Результаты остаются на устройстве", Icons.Rounded.Lock)
