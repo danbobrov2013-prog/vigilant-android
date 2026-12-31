@@ -177,12 +177,14 @@ object ApkInspector {
                 android.content.pm.PackageManager.GET_SERVICES or
                 android.content.pm.PackageManager.GET_RECEIVERS or
                 android.content.pm.PackageManager.GET_PROVIDERS
-        val flags = componentFlags or android.content.pm.PackageManager.GET_PERMISSIONS or
-            if (Build.VERSION.SDK_INT >= 28) {
-                android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
-            } else {
-                android.content.pm.PackageManager.GET_SIGNATURES
-            }
+        val signingFlags = if (Build.VERSION.SDK_INT >= 28) {
+            android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            android.content.pm.PackageManager.GET_SIGNATURES
+        }
+        val flags = componentFlags or
+            android.content.pm.PackageManager.GET_PERMISSIONS or
+            signingFlags
         return if (Build.VERSION.SDK_INT >= 33) {
             context.packageManager.getPackageArchiveInfo(
                 file.absolutePath,
