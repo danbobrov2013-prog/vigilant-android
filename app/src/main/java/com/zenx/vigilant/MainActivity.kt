@@ -457,6 +457,36 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
                             report.indicators.forEach { Text("• $it", color = Amber, fontSize = 10.sp) }
                         }
                         Spacer(Modifier.height(8.dp))
+                        Text("ЭКСПОРТИРУЕМЫЕ КОМПОНЕНТЫ (${report.exportedComponents.size})", color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                        Text(
+                            "Открытые компоненты могут быть доступны другим приложениям. Сам факт экспорта не означает уязвимость.",
+                            color = Muted, fontSize = 9.sp
+                        )
+                        if (report.unprotectedExportedCount > 0) {
+                            Text(
+                                "Без явно заданного разрешения: ${report.unprotectedExportedCount}",
+                                color = Amber, fontSize = 10.sp, fontWeight = FontWeight.Bold
+                            )
+                        }
+                        if (report.exportedComponents.isEmpty()) {
+                            Text("Экспортируемые компоненты не обнаружены.", color = Muted, fontSize = 9.sp)
+                        } else {
+                            report.exportedComponents.take(40).forEach { component ->
+                                Text(
+                                    "${component.type}: ${component.name}",
+                                    color = White, fontSize = 9.sp
+                                )
+                                Text(
+                                    "Защита: ${component.permission ?: "не указана"}",
+                                    color = if (component.permission.isNullOrBlank()) Amber else Muted,
+                                    fontSize = 8.sp
+                                )
+                            }
+                            if (report.exportedComponents.size > 40) {
+                                Text("Показаны первые 40 компонентов.", color = Muted, fontSize = 9.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
                         Text("ЗАПРАШИВАЕМЫЕ РАЗРЕШЕНИЯ (${report.permissions.size})", color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                     }
                     items(report.permissions) { permission ->
