@@ -9,3 +9,8 @@ local.properties
 .cxx/
 *.jks
 *.keystore
+
+# Private threat-feed signing material
+security/private/
+*.private.pem
+threat-feed-private.pem
