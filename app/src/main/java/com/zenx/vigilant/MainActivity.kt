@@ -45,6 +45,8 @@ import com.zenx.vigilant.security.LinkInspector
 import com.zenx.vigilant.security.LinkReport
 import com.zenx.vigilant.security.MalwareBazaarClient
 import com.zenx.vigilant.security.MalwareBazaarResult
+import com.zenx.vigilant.security.SignedThreatFeedClient
+import com.zenx.vigilant.security.ThreatFeedLookupResult
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.zenx.vigilant.security.ScanHistoryStore
 import com.zenx.vigilant.security.ScanRecord
@@ -478,6 +480,10 @@ private fun HashReputationScreen(padding: PaddingValues) {
     var checking by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<MalwareBazaarResult?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var feedChecking by remember { mutableStateOf(false) }
+    var feedResult by remember { mutableStateOf<ThreatFeedLookupResult?>(null) }
+    var feedError by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     LazyColumn(
@@ -500,6 +506,8 @@ private fun HashReputationScreen(padding: PaddingValues) {
                             hash = it
                             result = null
                             error = null
+                            feedResult = null
+                            feedError = null
                         },
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text("64 символа SHA-256", color = Muted) },
@@ -562,6 +570,45 @@ private fun HashReputationScreen(padding: PaddingValues) {
                         Spacer(Modifier.width(8.dp))
                         Text(if (checking) "ПРОВЕРКА..." else "ПРОВЕРИТЬ SHA-256", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
                     }
+                    Spacer(Modifier.height(9.dp))
+                    OutlinedButton(
+                        onClick = {
+                            feedChecking = true
+                            feedResult = null
+                            feedError = null
+                            scope.launch {
+                                try {
+                                    feedResult = withContext(Dispatchers.IO) {
+                                        SignedThreatFeedClient.lookup(
+                                            context,
+                                            hash,
+                                            BuildConfig.VIGILANT_FEED_PUBLIC_KEY_BASE64
+                                        )
+                                    }
+                                } catch (exception: Exception) {
+                                    feedError = exception.message ?: "Не удалось проверить подписанный фид"
+                                } finally {
+                                    feedChecking = false
+                                }
+                            }
+                        },
+                        enabled = !feedChecking && hash.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth().height(47.dp),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Mint)
+                    ) {
+                        if (feedChecking) {
+                            CircularProgressIndicator(Modifier.size(16.dp), color = Mint, strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Rounded.Verified, null)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (feedChecking) "ПРОВЕРКА ПОДПИСАННОГО ФИДА..." else "ПРОВЕРИТЬ ПОДПИСАННЫЙ ФИД", fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    }
+                    feedError?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(it, color = Red, fontSize = 10.sp, lineHeight = 15.sp)
+                    }
                     error?.let {
                         Spacer(Modifier.height(10.dp))
                         Text(it, color = Red, fontSize = 11.sp, lineHeight = 16.sp)
@@ -578,6 +625,36 @@ private fun HashReputationScreen(padding: PaddingValues) {
                         "По нажатию отправляется только SHA-256 и введённый ключ авторизации. Сам APK и его содержимое не загружаются. Ключ не сохраняется в настройках приложения и остаётся только в памяти этого экрана.",
                         color = Muted, fontSize = 10.sp, lineHeight = 15.sp
                     )
+                }
+            }
+        }
+        feedResult?.let { lookup ->
+            item {
+                Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        if (lookup.entry != null) {
+                            Text("НАЙДЕНО В ПОДПИСАННОМ ФИДЕ", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                            Spacer(Modifier.height(7.dp))
+                            Text("Хеш присутствует в локальной базе угроз", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            if (lookup.entry.family.isNotBlank()) Text("Семейство: ${lookup.entry.family}", color = Amber, fontSize = 12.sp)
+                            if (lookup.entry.tags.isNotEmpty()) Text("Метки: ${lookup.entry.tags.joinToString()}", color = Muted, fontSize = 10.sp)
+                            Text(lookup.entry.sha256, color = Muted, fontSize = 9.sp)
+                        } else {
+                            Text("СОВПАДЕНИЙ НЕТ", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                            Spacer(Modifier.height(7.dp))
+                            Text("Хеш не найден в подписанном фиде", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("Это не доказывает безопасность файла: база может не содержать новый или неизвестный образец.", color = Amber, fontSize = 10.sp, lineHeight = 15.sp)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (lookup.usedCache) "Источник: проверенный локальный кэш" else "Источник: свежая подписанная база",
+                            color = Muted, fontSize = 10.sp
+                        )
+                        Text(
+                            "Фид действует до: ${SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(lookup.expiresAtMillis))}",
+                            color = Muted, fontSize = 10.sp
+                        )
+                    }
                 }
             }
         }
