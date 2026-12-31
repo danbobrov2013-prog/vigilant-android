@@ -6,6 +6,7 @@ import java.security.KeyFactory
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
+import java.util.Locale
 
 data class ThreatFeedEntry(
     val sha256: String,
@@ -89,7 +90,7 @@ object SignedThreatFeedVerifier {
         for (index in 0 until array.length()) {
             val item = array.optJSONObject(index)
                 ?: throw IllegalArgumentException("Некорректная запись фида #${index + 1}")
-            val hash = item.optString("sha256").lowercase()
+            val hash = item.optString("sha256").lowercase(Locale.ROOT)
             require(hash.matches(Regex("^[a-f0-9]{64}$"))) {
                 "Некорректный SHA-256 в записи #${index + 1}"
             }
