@@ -41,6 +41,7 @@ import com.zenx.vigilant.security.ApkReport
 import com.zenx.vigilant.security.AppFinding
 import com.zenx.vigilant.security.DeviceScanner
 import com.zenx.vigilant.security.LinkInspector
+import com.zenx.vigilant.security.LinkReport
 import com.zenx.vigilant.security.ScanHistoryStore
 import com.zenx.vigilant.security.ScanRecord
 import java.text.SimpleDateFormat
