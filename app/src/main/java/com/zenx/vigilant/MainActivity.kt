@@ -40,6 +40,7 @@ import com.zenx.vigilant.security.ApkInspector
 import com.zenx.vigilant.security.ApkReport
 import com.zenx.vigilant.security.AppFinding
 import com.zenx.vigilant.security.DeviceScanner
+import com.zenx.vigilant.security.LinkInspector
 import com.zenx.vigilant.security.ScanHistoryStore
 import com.zenx.vigilant.security.ScanRecord
 import java.text.SimpleDateFormat
@@ -106,8 +107,8 @@ private fun VigilantApp() {
             containerColor = Ink,
             bottomBar = {
                 NavigationBar(containerColor = Panel, contentColor = Muted) {
-                    val items = listOf("Обзор", "Приложения", "Журнал", "Настройки")
-                    val icons = listOf(Icons.Rounded.Shield, Icons.Rounded.Apps, Icons.Rounded.History, Icons.Rounded.Settings)
+                    val items = listOf("Обзор", "Приложения", "Ссылки", "Журнал", "Настройки")
+                    val icons = listOf(Icons.Rounded.Shield, Icons.Rounded.Apps, Icons.Rounded.Link, Icons.Rounded.History, Icons.Rounded.Settings)
                     items.forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = selected == index,
@@ -148,7 +149,8 @@ private fun VigilantApp() {
                     }
                 )
                 1 -> AppsScreen(padding, findings, scanComplete)
-                2 -> LogScreen(padding, history)
+                2 -> LinkCheckScreen(padding)
+                3 -> LogScreen(padding, history)
                 else -> SettingsScreen(padding, autoScan, onAutoScanChange = { enabled ->
                     autoScan = enabled
                     settingsStore.edit().putBoolean("auto_scan", enabled).apply()
@@ -252,7 +254,7 @@ private fun OverviewScreen(
                 }
             }
         }
-        item { Text("VIGILANT CORE  •  VERSION 0.6.0", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
+        item { Text("VIGILANT CORE  •  VERSION 0.7.0", color = Color(0xFF53616C), fontSize = 9.sp, letterSpacing = 1.5.sp) }
     }
 }
 
@@ -429,6 +431,127 @@ private fun AppsScreen(padding: PaddingValues, findings: List<AppFinding>, compl
 }
 
 @Composable
+private fun LinkCheckScreen(padding: PaddingValues) {
+    var address by remember { mutableStateOf("") }
+    var report by remember { mutableStateOf<com.zenx.vigilant.security.LinkReport?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(padding),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Text("Проверка ссылок", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text("Локальный анализ адреса перед открытием", color = Muted, fontSize = 11.sp)
+        }
+        item {
+            Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("ВСТАВЬ ССЫЛКУ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                    Spacer(Modifier.height(9.dp))
+                    OutlinedTextField(
+                        value = address,
+                        onValueChange = {
+                            address = it
+                            error = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("https://example.com", color = Muted) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(13.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = White,
+                            unfocusedTextColor = White,
+                            focusedBorderColor = Mint,
+                            unfocusedBorderColor = Panel2,
+                            cursorColor = Mint
+                        )
+                    )
+                    Spacer(Modifier.height(11.dp))
+                    Button(
+                        onClick = {
+                            try {
+                                report = com.zenx.vigilant.security.LinkInspector.inspect(address)
+                                error = null
+                            } catch (exception: IllegalArgumentException) {
+                                report = null
+                                error = exception.message ?: "Не удалось проверить ссылку"
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(49.dp),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink)
+                    ) {
+                        Icon(Icons.Rounded.Search, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("ПРОВЕРИТЬ АДРЕС", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+                    }
+                    error?.let {
+                        Spacer(Modifier.height(9.dp))
+                        Text(it, color = Red, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        item {
+            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(15.dp), verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Rounded.Info, null, tint = Mint, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "Проверка работает без интернета: ссылка не открывается и никуда не отправляется. Это эвристика, а не проверка по базе вредоносных сайтов.",
+                        color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+                    )
+                }
+            }
+        }
+        report?.let { result ->
+            item {
+                val tint = when {
+                    result.score >= 40 -> Red
+                    result.score >= 20 -> Amber
+                    else -> Mint
+                }
+                Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("РЕЗУЛЬТАТ АНАЛИЗА", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text(result.level, color = tint, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Spacer(Modifier.height(5.dp))
+                        Text("Локальный балл сигналов: ${result.score}/100", color = White, fontSize = 12.sp)
+                        Text("Домен: ${result.host}", color = Muted, fontSize = 11.sp)
+                        Spacer(Modifier.height(12.dp))
+                        Text("ЧТО НАЙДЕНО", color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(6.dp))
+                        if (result.indicators.isEmpty()) {
+                            Text(
+                                "По текущим правилам явные признаки не найдены. Это не означает, что сайт безопасен.",
+                                color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+                            )
+                        } else {
+                            result.indicators.forEach { indicator ->
+                                Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 3.dp)) {
+                                    Icon(Icons.Rounded.WarningAmber, null, tint = Amber, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(indicator, color = White, fontSize = 11.sp, lineHeight = 16.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                Text(
+                    "Не открывай неизвестные ссылки только потому, что балл низкий. Для полноценной репутационной проверки нужна актуальная база угроз — в этой версии она ещё не подключена.",
+                    color = Amber, fontSize = 10.sp, lineHeight = 15.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun LogScreen(padding: PaddingValues, history: List<ScanRecord>) {
     Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(22.dp))
@@ -479,9 +602,9 @@ private fun SettingsScreen(padding: PaddingValues, autoScan: Boolean, onAutoScan
         Text("Настройки", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Text("Параметры безопасности", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(20.dp))
-        SettingRow("Версия приложения", "0.6.0", Icons.Rounded.Info)
+        SettingRow("Версия приложения", "0.7.0", Icons.Rounded.Info)
         SettingRow("Режим анализа", "Локальная эвристическая проверка", Icons.Rounded.Tune)
-        SettingRow("Сетевые запросы", "Не используются сканером", Icons.Rounded.WifiOff)
+        SettingRow("Проверка ссылок", "Локально, без отправки адресов", Icons.Rounded.WifiOff)
         SettingRow("Конфиденциальность", "Результаты остаются на устройстве", Icons.Rounded.Lock)
         Surface(color = Panel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp)) {
             Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
