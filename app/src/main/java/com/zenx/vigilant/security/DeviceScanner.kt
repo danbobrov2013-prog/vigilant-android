@@ -1,41 +1,32 @@
 package com.zenx.vigilant.security
 
 import android.content.Context
-import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
-import android.content.pm.ApplicationInfo
 import java.io.File
 import java.security.MessageDigest
 
 /**
- * Local heuristic scanner. Permission indicators are not malware verdicts.
- * System packages are identified separately and are never flagged solely for
- * requesting permissions commonly required by Android or preinstalled apps.
+ * Local heuristic scanner for packages visible to this app.
+ * QUERY_ALL_PACKAGES is declared because broad package inventory is core
+ * functionality of this sideloadable security utility. Permission indicators
+ * are not malware verdicts.
  */
 class DeviceScanner(private val context: Context) {
     @Suppress("DEPRECATION")
     fun scan(): List<AppFinding> {
         val pm = context.packageManager
-        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val flags = PackageManager.GET_PERMISSIONS
         val packages = if (Build.VERSION.SDK_INT >= 33) {
-            pm.queryIntentActivities(launchIntent, PackageManager.ResolveInfoFlags.of(0))
+            pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(flags.toLong()))
         } else {
-            pm.queryIntentActivities(launchIntent, 0)
+            pm.getInstalledPackages(flags)
         }
 
-        return packages.mapNotNull { resolve ->
-            val packageName = resolve.activityInfo?.packageName ?: return@mapNotNull null
+        return packages.mapNotNull { info ->
+            val packageName = info.packageName
             if (packageName == context.packageName) return@mapNotNull null
-            val info = try {
-                if (Build.VERSION.SDK_INT >= 33) {
-                    pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()))
-                } else {
-                    pm.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
-                }
-            } catch (_: PackageManager.NameNotFoundException) {
-                return@mapNotNull null
-            }
 
             val appInfo = info.applicationInfo ?: return@mapNotNull null
             val isSystemApp = appInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0 ||
@@ -62,7 +53,7 @@ class DeviceScanner(private val context: Context) {
                 }
             }
 
-            val label = runCatching { resolve.loadLabel(pm).toString() }.getOrDefault(packageName)
+            val label = runCatching { appInfo.loadLabel(pm).toString() }.getOrDefault(packageName)
             val hash = appInfo.sourceDir?.let(::sha256File).orEmpty()
             AppFinding(
                 label = label,
